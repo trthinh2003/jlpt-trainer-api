@@ -1,4 +1,5 @@
 ﻿using JlptTrainer.Application.Common.Interfaces;
+using JlptTrainer.Application.Dashboard.Commands.OfferStudyRecommendations;
 using JlptTrainer.Application.ReviewCards;
 using JlptTrainer.Application.Vocabs;
 using JlptTrainer.Application.Vocabs.Images;
@@ -55,6 +56,7 @@ public static class DependencyInjection
         // dùng chung 1 connection string cho cả EF Core (write) và Dapper (read nặng)
         services.AddSingleton(provider => new DapperContext(GetConnectionString(provider)));
         services.AddSingleton<IDashboardReadService, DashboardReadService>();
+        services.AddSingleton<IStudyRecommendationStore, StudyRecommendationStore>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();

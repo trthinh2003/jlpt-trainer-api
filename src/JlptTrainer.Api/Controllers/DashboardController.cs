@@ -1,8 +1,11 @@
 ﻿using JlptTrainer.Application.Dashboard.Queries.GetProgressStats;
 using JlptTrainer.Application.Dashboard.Queries.GetStudyHeatmap;
+using JlptTrainer.Application.Dashboard.Commands.OfferStudyRecommendations;
+using JlptTrainer.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.Json.Serialization;
 
 namespace JlptTrainer.Api.Controllers
 {
@@ -28,5 +31,18 @@ namespace JlptTrainer.Api.Controllers
             var result = await mediator.Send(new GetProgressStatsQuery(), cancellationToken);
             return Ok(result);
         }
+
+        [HttpPost("study-recommendations")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<ActionResult<IReadOnlyList<StudyRecommendationDto>>> OfferStudyRecommendations(
+            [FromBody] OfferStudyRecommendationsRequest request, CancellationToken cancellationToken)
+        {
+            var command = new OfferStudyRecommendationsCommand(request.CardType, request.Level);
+            return Ok(await mediator.Send(command, cancellationToken));
+        }
+
+        public sealed record OfferStudyRecommendationsRequest(
+            [property: JsonRequired] CardType CardType,
+            [property: JsonRequired] JlptLevel Level);
     }
 }

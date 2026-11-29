@@ -704,6 +704,37 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.ToTable("vocab_images", (string)null);
                 });
 
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("CardType")
+                        .HasColumnType("integer")
+                        .HasColumnName("card_type");
+
+                    b.Property<Guid>("ReferenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reference_id");
+
+                    b.Property<DateTimeOffset>("FirstOfferedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_offered_at");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer")
+                        .HasColumnName("level");
+
+                    b.HasKey("UserId", "CardType", "ReferenceId")
+                        .HasName("pk_study_recommendation_offers");
+
+                    b.HasIndex("FirstOfferedAt")
+                        .HasDatabaseName("ix_study_recommendation_offers_first_offered_at");
+
+                    b.ToTable("study_recommendation_offers", (string)null);
+                });
+
             modelBuilder.Entity("JlptTrainer.Domain.Entities.AudioLessonWord", b =>
                 {
                     b.HasOne("JlptTrainer.Domain.Entities.AudioLesson", null)
@@ -796,6 +827,16 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasForeignKey("JlptTrainer.Domain.Entities.VocabImage", "VocabId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_vocab_images_vocabs_vocab_id");
+                });
+
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>
+                {
+                    b.HasOne("JlptTrainer.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_study_recommendation_offers_users_user_id");
                 });
 
             modelBuilder.Entity("JlptTrainer.Domain.Entities.AudioLesson", b =>

@@ -7,6 +7,8 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
 {
     public class UserConfiguration : IEntityTypeConfiguration<User>
     {
+        internal const string EmailIndexName = "ix_users_email";
+
         public void Configure(EntityTypeBuilder<User> builder)
         {
             builder.ToTable(table => table.HasCheckConstraint("ck_users_valid_role", "role IN (0, 1)"));
@@ -16,7 +18,7 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
             builder.Property(u => u.Role).HasDefaultValue(UserRole.Learner);
             builder.Property(u => u.PasswordResetTokenHash).HasMaxLength(64).IsConcurrencyToken();
 
-            builder.HasIndex(u => u.Email).IsUnique();
+            builder.HasIndex(u => u.Email).IsUnique().HasDatabaseName(EmailIndexName);
             builder.HasIndex(u => u.PasswordResetTokenHash).IsUnique();
         }
     }

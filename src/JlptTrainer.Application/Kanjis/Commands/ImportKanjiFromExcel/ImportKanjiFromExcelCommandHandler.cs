@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace JlptTrainer.Application.Kanjis.Commands.ImportKanjiFromExcel;
 
 public sealed class ImportKanjiFromExcelCommandHandler(
+    IKanjiCatalogWriter writer,
     IApplicationDbContext dbContext,
     IExcelReader excelReader,
     IValidator<CreateKanjiCommand> validator) : IRequestHandler<ImportKanjiFromExcelCommand, CatalogImportResult>
@@ -18,11 +19,9 @@ public sealed class ImportKanjiFromExcelCommandHandler(
     {
         using var stream = new MemoryStream(request.FileContent);
         var rows = excelReader.ReadSheet(stream);
-        var keys = await dbContext.Kanjis.Select(item => item.Character).ToListAsync(cancellationToken);
-        var knownKeys = keys.ToHashSet();
+        var keysInWorkbook = new HashSet<string>();
         var errors = new List<CatalogImportRowError>();
-        var imported = new List<Kanji>();
-        var duplicates = 0;
+        var candidates = new List<Kanji>();
 
         foreach (var row in rows)
         {
@@ -49,13 +48,12 @@ public sealed class ImportKanjiFromExcelCommandHandler(
                 continue;
             }
 
-            if (!knownKeys.Add(input.Character))
+            if (!keysInWorkbook.Add(input.Character))
             {
-                duplicates++;
                 continue;
             }
 
-            imported.Add(new Kanji
+            candidates.Add(new Kanji
             {
                 Character = input.Character,
                 OnYomi = input.OnYomi,
@@ -66,12 +64,22 @@ public sealed class ImportKanjiFromExcelCommandHandler(
             });
         }
 
-        if (!request.PreviewOnly && imported.Count > 0)
+        var acceptedCount = request.PreviewOnly
+            ? await CountMissingAsync(keysInWorkbook, cancellationToken)
+            : await writer.InsertMissingAsync(candidates, cancellationToken);
+        var duplicates = rows.Count - errors.Count - acceptedCount;
+        return new CatalogImportResult(rows.Count, acceptedCount, duplicates, errors);
+    }
+
+    private async Task<int> CountMissingAsync(HashSet<string> characters, CancellationToken cancellationToken)
+    {
+        if (characters.Count == 0)
         {
-            dbContext.Kanjis.AddRange(imported);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            return 0;
         }
 
-        return new CatalogImportResult(rows.Count, imported.Count, duplicates, errors);
+        var existingCount = await dbContext.Kanjis.CountAsync(
+            kanji => characters.Contains(kanji.Character), cancellationToken);
+        return characters.Count - existingCount;
     }
 }

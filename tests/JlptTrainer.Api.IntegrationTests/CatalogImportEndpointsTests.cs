@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using JlptTrainer.Application.GrammarPoints.Commands.CreateGrammarPoint;
+using JlptTrainer.Application.GrammarPoints.Commands.UpdateGrammarPointContent;
+using JlptTrainer.Application.GrammarPoints.Queries.GetGrammarPointList;
 using JlptTrainer.Application.Vocabs.Commands.CreateVocab;
 using JlptTrainer.Application.Vocabs.Queries.GetVocabList;
 using JlptTrainer.Domain.Enums;
@@ -74,6 +77,89 @@ public sealed class CatalogImportEndpointsTests(CustomWebApplicationFactory fact
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ImportError>();
         Assert.Contains(".xlsx", error!.Error);
+    }
+
+    [Fact]
+    public async Task GrammarCreateAndImport_UsePatternMeaningAndLevelAsTheKey()
+    {
+        using var manager = factory.CreateClient();
+        await manager.AuthenticateAsCatalogManagerAsync(factory);
+        const string catalog = "/api/grammarpoints";
+        var original = new CreateGrammarPointCommand("〜次第", "ngay sau khi", null, null, JlptLevel.N2);
+        using var created = await manager.PostAsJsonAsync(catalog, original);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var duplicate = await manager.PostAsJsonAsync(catalog, original with
+        {
+            Pattern = $" {original.Pattern} ",
+            Meaning = $" {original.Meaning} ",
+            ExampleSentence = "結果が出次第、連絡します。",
+        });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+
+        var otherMeaning = original with { Meaning = "tùy thuộc vào" };
+        var otherLevel = original with { Level = JlptLevel.N1 };
+        var template = await manager.GetByteArrayAsync($"{catalog}/import/template");
+        using var package = new ExcelPackage(new MemoryStream(template));
+        var sheet = package.Workbook.Worksheets[0];
+        sheet.Cells[2, 1, 3, 5].Clear();
+        var workbookRows = new[] { original, otherMeaning, otherLevel, otherLevel with { ExampleSentence = "別の例文" } };
+        for (var i = 0; i < workbookRows.Length; i++)
+        {
+            var row = i + 2;
+            sheet.Cells[row, 1].Value = workbookRows[i].Pattern;
+            sheet.Cells[row, 2].Value = workbookRows[i].Meaning;
+            sheet.Cells[row, 3].Value = workbookRows[i].ExampleSentence;
+            sheet.Cells[row, 5].Value = (int)workbookRows[i].Level;
+        }
+        var workbook = package.GetAsByteArray();
+
+        using var preview = await UploadAsync(manager, $"{catalog}/import/preview", workbook);
+        preview.EnsureSuccessStatusCode();
+        var previewSummary = (await preview.Content.ReadFromJsonAsync<PreviewSummary>())!;
+        Assert.Equal(4, previewSummary.TotalRows);
+        Assert.Equal(2, previewSummary.ReadyCount);
+        Assert.Equal(2, previewSummary.SkippedDuplicateCount);
+        Assert.Empty(previewSummary.Errors);
+
+        using var addedAfterPreview = await manager.PostAsJsonAsync(catalog, otherMeaning);
+        Assert.Equal(HttpStatusCode.Created, addedAfterPreview.StatusCode);
+        using var imported = await UploadAsync(manager, $"{catalog}/import", workbook);
+        imported.EnsureSuccessStatusCode();
+        var summary = (await imported.Content.ReadFromJsonAsync<ImportSummary>())!;
+        Assert.Equal(4, summary.TotalRows);
+        Assert.Equal(1, summary.SuccessCount);
+        Assert.Equal(3, summary.SkippedDuplicateCount);
+        Assert.Empty(summary.Errors);
+
+        var list = (await manager.GetFromJsonAsync<PagedGrammarPointResult>(
+            $"{catalog}?search={Uri.EscapeDataString(original.Pattern)}"))!;
+        Assert.Equal(3, list.TotalCount);
+        Assert.Contains(list.Items, item => item.Level == otherLevel.Level && item.Meaning == otherLevel.Meaning);
+    }
+
+    [Fact]
+    public async Task GrammarUpdate_RejectsAConflictingMeaningAndKeepsTheExistingContent()
+    {
+        using var manager = factory.CreateClient();
+        await manager.AuthenticateAsCatalogManagerAsync(factory);
+        const string catalog = "/api/grammarpoints";
+        var original = new CreateGrammarPointCommand("〜に限る", "là tốt nhất", "前の例文", null, JlptLevel.N2);
+        using var created = await manager.PostAsJsonAsync(catalog, original);
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+        const string existingMeaning = "chỉ giới hạn ở";
+        using var other = await manager.PostAsJsonAsync(catalog, original with { Meaning = existingMeaning });
+        Assert.Equal(HttpStatusCode.Created, other.StatusCode);
+
+        var content = new UpdateGrammarPointContentCommand(id, $" {existingMeaning} ", "変更した例文", null);
+        using var rejected = await manager.PutAsJsonAsync($"{catalog}/{id}/content", content);
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        var saved = (await manager.GetFromJsonAsync<GrammarPointDto>($"{catalog}/{id}"))!;
+        Assert.Equal(original.Meaning, saved.Meaning);
+        Assert.Equal(original.ExampleSentence, saved.ExampleSentence);
+
+        using var updated = await manager.PutAsJsonAsync($"{catalog}/{id}/content", content with { Meaning = original.Meaning });
+        Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
     }
 
     [Fact]

@@ -143,6 +143,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.HasIndex("Level")
                         .HasDatabaseName("ix_grammar_points_level");
 
+                    b.HasIndex("Pattern", "Meaning", "Level")
+                        .IsUnique()
+                        .HasDatabaseName("ix_grammar_points_pattern_meaning_level");
+
                     b.ToTable("grammar_points", (string)null);
                 });
 

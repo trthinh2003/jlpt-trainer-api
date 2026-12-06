@@ -75,6 +75,8 @@ API の起動前に `./scripts/update-database.ps1` を実行し、`AddUserRole`
 
 `GET /api/kanjis` の `search` は漢字、音読み、訓読み、意味を検索し、`GET /api/grammarpoints` では文型と意味を検索します。教材管理者は `PUT /api/kanjis/{id}/content` で `meaning`、`onYomi`、`kunYomi` を更新できます。`PUT /api/grammarpoints/{id}/content` では `meaning`、`exampleSentence`、`exampleSentenceMeaning` を更新できます。成功時は `204` が返り、既存の復習カードにも更新が反映されます。
 
+文型・意味・JLPT レベルがすべて一致する文法項目は重複として扱います。作成や更新で重複が発生すると `409` が返ります。プレビューとインポートでは重複行を `skippedDuplicateCount` に含めます。`EnforceUniqueGrammarKeys` マイグレーションを適用する前に、既存の重複を解消してください。
+
 Vue では Excel ファイルを選び、プレビューで結果を確認してからインポートを確定します。語彙・漢字・文法の教材管理者は、`POST /api/{catalog}/import/preview` に multipart の `file` を送信できます。レスポンスには `totalRows`、`readyCount`、`skippedDuplicateCount`、Excel の行番号付きの `errors` が含まれます。プレビューでは教材を保存しません。`POST /api/{catalog}/import` は最新の教材データを使ってファイルを再検証し、有効な新規行を保存して、実際の保存件数を `successCount` で返します。
 
 語彙の追加やインポートを使う前に `./scripts/update-database.ps1` で `EnforceUniqueVocabKeys` を適用してください。表記と読みが重複する既存語彙がある場合は、関連する復習カードやクイズの参照を含めて確認してから適用します。重複する語彙の追加は `409` を返し、Excel インポートでは該当行をスキップ件数に含めます。

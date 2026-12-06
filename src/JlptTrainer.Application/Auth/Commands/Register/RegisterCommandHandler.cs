@@ -24,7 +24,7 @@ namespace JlptTrainer.Application.Auth.Commands.Register
 
             if (emailExists)
             {
-                throw new ConflictException($"Email \"{request.Email}\" đã được đăng ký.");
+                throw new ConflictException(RegisterCommand.DuplicateEmailMessage);
             }
 
             var user = new User

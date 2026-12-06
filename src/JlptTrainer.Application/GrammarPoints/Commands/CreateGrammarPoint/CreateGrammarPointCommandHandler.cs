@@ -1,10 +1,10 @@
-﻿using JlptTrainer.Application.Common.Interfaces;
+﻿using JlptTrainer.Application.Common.Exceptions;
 using JlptTrainer.Domain.Entities;
 using MediatR;
 
 namespace JlptTrainer.Application.GrammarPoints.Commands.CreateGrammarPoint
 {
-    public sealed class CreateGrammarPointCommandHandler(IApplicationDbContext dbContext)
+    public sealed class CreateGrammarPointCommandHandler(IGrammarCatalogWriter writer)
         : IRequestHandler<CreateGrammarPointCommand, Guid>
     {
         public async Task<Guid> Handle(CreateGrammarPointCommand request, CancellationToken cancellationToken)
@@ -18,8 +18,10 @@ namespace JlptTrainer.Application.GrammarPoints.Commands.CreateGrammarPoint
                 Level = request.Level
             };
 
-            dbContext.GrammarPoints.Add(grammarPoint);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            if (await writer.InsertMissingAsync([grammarPoint], cancellationToken) == 0)
+            {
+                throw new ConflictException(IGrammarCatalogWriter.DuplicateMessage);
+            }
 
             return grammarPoint.Id;
         }

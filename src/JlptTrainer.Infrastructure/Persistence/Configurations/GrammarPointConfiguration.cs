@@ -6,12 +6,17 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
 {
     public class GrammarPointConfiguration : IEntityTypeConfiguration<GrammarPoint>
     {
+        internal const string CatalogKeyIndexName = "ix_grammar_points_pattern_meaning_level";
+
         public void Configure(EntityTypeBuilder<GrammarPoint> builder)
         {
             builder.Property(g => g.Pattern).HasMaxLength(200).IsRequired();
             builder.Property(g => g.Meaning).HasMaxLength(500).IsRequired();
 
             builder.HasIndex(g => g.Level);
+            builder.HasIndex(g => new { g.Pattern, g.Meaning, g.Level })
+                .IsUnique()
+                .HasDatabaseName(CatalogKeyIndexName);
         }
     }
 }

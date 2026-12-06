@@ -4,12 +4,14 @@ using JlptTrainer.Application.Common.Helpers;
 using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Application.GrammarPoints.Commands.CreateGrammarPoint;
 using JlptTrainer.Domain.Entities;
+using JlptTrainer.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace JlptTrainer.Application.GrammarPoints.Commands.ImportGrammarPointFromExcel;
 
 public sealed class ImportGrammarPointFromExcelCommandHandler(
+    IGrammarCatalogWriter writer,
     IApplicationDbContext dbContext,
     IExcelReader excelReader,
     IValidator<CreateGrammarPointCommand> validator) : IRequestHandler<ImportGrammarPointFromExcelCommand, CatalogImportResult>
@@ -18,11 +20,9 @@ public sealed class ImportGrammarPointFromExcelCommandHandler(
     {
         using var stream = new MemoryStream(request.FileContent);
         var rows = excelReader.ReadSheet(stream);
-        var keys = await dbContext.GrammarPoints.Select(item => item.Pattern).ToListAsync(cancellationToken);
-        var knownKeys = keys.ToHashSet();
+        var keysInWorkbook = new HashSet<(string Pattern, string Meaning, JlptLevel Level)>();
         var errors = new List<CatalogImportRowError>();
-        var imported = new List<GrammarPoint>();
-        var duplicates = 0;
+        var candidates = new List<GrammarPoint>();
 
         foreach (var row in rows)
         {
@@ -43,13 +43,12 @@ public sealed class ImportGrammarPointFromExcelCommandHandler(
                 continue;
             }
 
-            if (!knownKeys.Add(input.Pattern))
+            if (!keysInWorkbook.Add((input.Pattern, input.Meaning, input.Level)))
             {
-                duplicates++;
                 continue;
             }
 
-            imported.Add(new GrammarPoint
+            candidates.Add(new GrammarPoint
             {
                 Pattern = input.Pattern,
                 Meaning = input.Meaning,
@@ -59,12 +58,26 @@ public sealed class ImportGrammarPointFromExcelCommandHandler(
             });
         }
 
-        if (!request.PreviewOnly && imported.Count > 0)
+        var acceptedCount = request.PreviewOnly
+            ? await CountMissingAsync(keysInWorkbook, cancellationToken)
+            : await writer.InsertMissingAsync(candidates, cancellationToken);
+        var duplicates = rows.Count - errors.Count - acceptedCount;
+        return new CatalogImportResult(rows.Count, acceptedCount, duplicates, errors);
+    }
+
+    private async Task<int> CountMissingAsync(
+        HashSet<(string Pattern, string Meaning, JlptLevel Level)> keys, CancellationToken cancellationToken)
+    {
+        if (keys.Count == 0)
         {
-            dbContext.GrammarPoints.AddRange(imported);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            return 0;
         }
 
-        return new CatalogImportResult(rows.Count, imported.Count, duplicates, errors);
+        var patterns = keys.Select(key => key.Pattern).Distinct().ToArray();
+        var existingKeys = await dbContext.GrammarPoints
+            .Where(item => patterns.Contains(item.Pattern))
+            .Select(item => new { item.Pattern, item.Meaning, item.Level })
+            .ToListAsync(cancellationToken);
+        return keys.Count - existingKeys.Count(key => keys.Contains((key.Pattern, key.Meaning, key.Level)));
     }
 }

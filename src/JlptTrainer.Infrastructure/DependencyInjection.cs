@@ -1,5 +1,7 @@
 ﻿using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Application.Dashboard.Commands.OfferStudyRecommendations;
+using JlptTrainer.Application.GrammarPoints;
+using JlptTrainer.Application.Kanjis;
 using JlptTrainer.Application.ReviewCards;
 using JlptTrainer.Application.Vocabs;
 using JlptTrainer.Application.Vocabs.Images;
@@ -32,17 +34,21 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddSingleton<AudioLessonPublicationConflictInterceptor>();
+        services.AddSingleton<UserEmailConflictInterceptor>();
         services.AddDbContext<ApplicationDbContext>((provider, options) =>
             options
                 .UseNpgsql(GetConnectionString(provider), npgsqlOptions =>
                     npgsqlOptions.MigrationsAssembly(
                         typeof(ApplicationDbContext).Assembly.FullName))
                 .UseSnakeCaseNamingConvention()
-                .AddInterceptors(provider.GetRequiredService<AudioLessonPublicationConflictInterceptor>()));
+                .AddInterceptors(provider.GetRequiredService<AudioLessonPublicationConflictInterceptor>(),
+                    provider.GetRequiredService<UserEmailConflictInterceptor>()));
 
         services.AddScoped<IApplicationDbContext>(
             provider => provider.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IVocabCatalogWriter, VocabCatalogWriter>();
+        services.AddScoped<IKanjiCatalogWriter, KanjiCatalogWriter>();
+        services.AddScoped<IGrammarCatalogWriter, GrammarCatalogWriter>();
         services.AddScoped<IVocabImageStore, VocabImageStore>();
         services.AddOptions<S3MediaSettings>().BindConfiguration("Media:S3")
             .Validate(settings => string.IsNullOrWhiteSpace(settings.Bucket) || !string.IsNullOrWhiteSpace(settings.Region),

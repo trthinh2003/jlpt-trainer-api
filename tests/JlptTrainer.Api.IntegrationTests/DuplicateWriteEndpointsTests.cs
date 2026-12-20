@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using OfficeOpenXml;
+using ClosedXML.Excel;
 
 namespace JlptTrainer.Api.IntegrationTests;
 
@@ -49,13 +49,13 @@ public sealed class DuplicateWriteEndpointsTests(DuplicateWriteFactory factory) 
         const string sharedCharacter = "織";
         const string otherCharacter = "飾";
         var template = await client.GetByteArrayAsync($"{catalog}/import/template");
-        using var package = new ExcelPackage(new MemoryStream(template));
-        var sheet = package.Workbook.Worksheets[0];
-        sheet.Cells[2, 1].Value = sharedCharacter;
-        sheet.Cells[3, 1].Value = otherCharacter;
+        using var package = new XLWorkbook(new MemoryStream(template));
+        var sheet = package.Worksheet(1);
+        sheet.Cell(2, 1).Value = sharedCharacter;
+        sheet.Cell(3, 1).Value = otherCharacter;
 
         using var form = new MultipartFormDataContent();
-        form.Add(new ByteArrayContent(package.GetAsByteArray()), "file", "kanji.xlsx");
+        form.Add(new ByteArrayContent(SaveWorkbook(package)), "file", "kanji.xlsx");
         var pending = client.PostAsync($"{catalog}/import", form);
         try
         {
@@ -87,6 +87,12 @@ public sealed class DuplicateWriteEndpointsTests(DuplicateWriteFactory factory) 
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal("dệt", (await db.Kanjis.SingleAsync(kanji => kanji.Character == sharedCharacter)).Meaning);
         Assert.True(await db.Kanjis.AnyAsync(kanji => kanji.Character == otherCharacter));
+    }
+    private static byte[] SaveWorkbook(XLWorkbook workbook)
+    {
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
     }
 }
 

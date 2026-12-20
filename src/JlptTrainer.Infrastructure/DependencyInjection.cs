@@ -1,4 +1,4 @@
-﻿using JlptTrainer.Application.Common.Interfaces;
+using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Application.Dashboard.Commands.OfferStudyRecommendations;
 using JlptTrainer.Application.GrammarPoints;
 using JlptTrainer.Application.Kanjis;
@@ -15,7 +15,6 @@ using JlptTrainer.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using OfficeOpenXml;
 using QuestPDF.Infrastructure;
 
 namespace JlptTrainer.Infrastructure;
@@ -24,7 +23,6 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
-        ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
         QuestPDF.Settings.License = LicenseType.Community;
 
         services.AddOptions<DatabaseConnectionSettings>()
@@ -87,8 +85,8 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordResetRequestQueue>(provider => provider.GetRequiredService<PasswordResetRequestQueue>());
         services.AddHostedService(provider => provider.GetRequiredService<PasswordResetRequestQueue>());
 
-        services.AddScoped<IExcelReader, EPPlusExcelReader>();
-        services.AddScoped<IExcelTemplateGenerator, EPPlusExcelTemplateGenerator>();
+        services.AddScoped<IExcelReader, ClosedXmlExcelReader>();
+        services.AddScoped<IExcelTemplateGenerator, ClosedXmlExcelTemplateGenerator>();
         services.AddScoped<IMockTestPdfGenerator, QuestPdfMockTestResultGenerator>();
 
         services.AddHttpClient<IWordLookupService, JishoWordLookupService>(client =>

@@ -6,7 +6,7 @@ using JlptTrainer.Application.GrammarPoints.Queries.GetGrammarPointList;
 using JlptTrainer.Application.Vocabs.Commands.CreateVocab;
 using JlptTrainer.Application.Vocabs.Queries.GetVocabList;
 using JlptTrainer.Domain.Enums;
-using OfficeOpenXml;
+using ClosedXML.Excel;
 
 namespace JlptTrainer.Api.IntegrationTests;
 
@@ -23,13 +23,13 @@ public sealed class CatalogImportEndpointsTests(CustomWebApplicationFactory fact
         await manager.AuthenticateAsCatalogManagerAsync(factory);
         var path = $"/api/{catalog}/import";
         var template = await manager.GetByteArrayAsync($"{path}/template");
-        using var package = new ExcelPackage(new MemoryStream(template));
-        var sheet = package.Workbook.Worksheets[0];
-        var lastColumn = sheet.Dimension.End.Column;
-        sheet.Cells[2, 1, 2, lastColumn].Copy(sheet.Cells[7, 1, 7, lastColumn]);
-        sheet.Cells[7, meaningColumn].Value = new string('x', 501);
-        sheet.Cells[2, 1, 2, lastColumn].Copy(sheet.Cells[9, 1, 9, lastColumn]);
-        var workbook = package.GetAsByteArray();
+        using var package = new XLWorkbook(new MemoryStream(template));
+        var sheet = package.Worksheet(1);
+        var lastColumn = sheet.LastColumnUsed()!.ColumnNumber();
+        sheet.Range(2, 1, 2, lastColumn).CopyTo(sheet.Cell(7, 1));
+        sheet.Cell(7, meaningColumn).Value = new string('x', 501);
+        sheet.Range(2, 1, 2, lastColumn).CopyTo(sheet.Cell(9, 1));
+        var workbook = SaveWorkbook(package);
 
         using var preview = await UploadAsync(manager, $"{path}/preview", workbook);
         preview.EnsureSuccessStatusCode();
@@ -100,19 +100,19 @@ public sealed class CatalogImportEndpointsTests(CustomWebApplicationFactory fact
         var otherMeaning = original with { Meaning = "tùy thuộc vào" };
         var otherLevel = original with { Level = JlptLevel.N1 };
         var template = await manager.GetByteArrayAsync($"{catalog}/import/template");
-        using var package = new ExcelPackage(new MemoryStream(template));
-        var sheet = package.Workbook.Worksheets[0];
-        sheet.Cells[2, 1, 3, 5].Clear();
+        using var package = new XLWorkbook(new MemoryStream(template));
+        var sheet = package.Worksheet(1);
+        sheet.Range(2, 1, 3, 5).Clear();
         var workbookRows = new[] { original, otherMeaning, otherLevel, otherLevel with { ExampleSentence = "別の例文" } };
         for (var i = 0; i < workbookRows.Length; i++)
         {
             var row = i + 2;
-            sheet.Cells[row, 1].Value = workbookRows[i].Pattern;
-            sheet.Cells[row, 2].Value = workbookRows[i].Meaning;
-            sheet.Cells[row, 3].Value = workbookRows[i].ExampleSentence;
-            sheet.Cells[row, 5].Value = (int)workbookRows[i].Level;
+            sheet.Cell(row, 1).Value = workbookRows[i].Pattern;
+            sheet.Cell(row, 2).Value = workbookRows[i].Meaning;
+            sheet.Cell(row, 3).Value = workbookRows[i].ExampleSentence ?? string.Empty;
+            sheet.Cell(row, 5).Value = (int)workbookRows[i].Level;
         }
-        var workbook = package.GetAsByteArray();
+        var workbook = SaveWorkbook(package);
 
         using var preview = await UploadAsync(manager, $"{catalog}/import/preview", workbook);
         preview.EnsureSuccessStatusCode();
@@ -173,13 +173,14 @@ public sealed class CatalogImportEndpointsTests(CustomWebApplicationFactory fact
         using var existing = await manager.PostAsJsonAsync(catalog, direct);
         Assert.Equal(HttpStatusCode.Created, existing.StatusCode);
         var template = await manager.GetByteArrayAsync($"{catalog}/import/template");
-        using var package = new ExcelPackage(new MemoryStream(template));
-        var sheet = package.Workbook.Worksheets[0];
-        sheet.Cells[2, 1].Value = sheet.Cells[3, 1].Value = direct.Word;
-        sheet.Cells[2, 2].Value = direct.Reading;
+        using var package = new XLWorkbook(new MemoryStream(template));
+        var sheet = package.Worksheet(1);
+        sheet.Cell(2, 1).Value = direct.Word;
+        sheet.Cell(3, 1).Value = direct.Word;
+        sheet.Cell(2, 2).Value = direct.Reading;
         const string newReading = "せいさべつ";
-        sheet.Cells[3, 2].Value = newReading;
-        var workbook = package.GetAsByteArray();
+        sheet.Cell(3, 2).Value = newReading;
+        var workbook = SaveWorkbook(package);
 
         using var preview = await UploadAsync(manager, $"{catalog}/import/preview", workbook);
         preview.EnsureSuccessStatusCode();
@@ -206,13 +207,13 @@ public sealed class CatalogImportEndpointsTests(CustomWebApplicationFactory fact
         const string sharedWord = "同時単語";
         const string sharedReading = "どうじたんご";
         var template = await manager.GetByteArrayAsync($"{catalog}/import/template");
-        using var package = new ExcelPackage(new MemoryStream(template));
-        var sheet = package.Workbook.Worksheets[0];
-        sheet.Cells[2, 1].Value = sharedWord;
-        sheet.Cells[2, 2].Value = sharedReading;
-        sheet.Cells[3, 1].Value = "同時別語";
-        sheet.Cells[3, 2].Value = "どうじべつご";
-        var workbook = package.GetAsByteArray();
+        using var package = new XLWorkbook(new MemoryStream(template));
+        var sheet = package.Worksheet(1);
+        sheet.Cell(2, 1).Value = sharedWord;
+        sheet.Cell(2, 2).Value = sharedReading;
+        sheet.Cell(3, 1).Value = "同時別語";
+        sheet.Cell(3, 2).Value = "どうじべつご";
+        var workbook = SaveWorkbook(package);
         var direct = new CreateVocabCommand($" {sharedWord} ", $" {sharedReading} ", "từ thử", null, null, JlptLevel.N3);
 
         var outcomes = await Task.WhenAll(
@@ -255,4 +256,10 @@ public sealed class CatalogImportEndpointsTests(CustomWebApplicationFactory fact
     public sealed record PreviewSummary(int TotalRows, int ReadyCount, int SkippedDuplicateCount, List<RowError> Errors);
     public sealed record RowError(int RowNumber, string Message);
     public sealed record ImportError(string Error);
+    private static byte[] SaveWorkbook(XLWorkbook workbook)
+    {
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
 }

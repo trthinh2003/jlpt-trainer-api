@@ -6,6 +6,17 @@ API học tiếng Nhật theo cấp N5–N1. Repo gồm kho từ vựng, kanji v
 
 Giao diện học nằm ở repo [Vue frontend](https://github.com/trthinh2003/jlpt-trainer-fe-vue/blob/master/README.vi.md).
 
+## Kotoba Battle
+
+<img src="docs/screenshots/battle.png" width="480" alt="Đấu đơn với dữ liệu mẫu trên giao diện Vue">
+
+API chấm các trận đấu từ vựng 60 giây ở cấp N5, N4 và N3. Dùng script bên dưới để áp hai migration `AddBattles` và `AddBattleDueMode`. Các API Battle yêu cầu bearer token.
+
+- **Đấu đơn** — Gửi `POST /api/battles` với `{"level":5,"dueOnly":false}` để bắt đầu. Đặt `dueOnly` thành true để luyện bằng thẻ đến hạn. `GET /api/battles` trả lịch sử cá nhân. Trả lời trong trận giữ nguyên lịch ôn.
+- **Đấu bạn bè** — `POST /api/duels` xử lý thao tác trong phòng. SignalR gửi cập nhật bằng Long Polling tại `/api/duels/live`. Môi trường Development mặc định cho phép tạo và vào phòng. Ở môi trường khác, đặt `Battle__AllowNewDuels=true` để bật. Phòng nằm trong bộ nhớ của một tiến trình API và mất khi khởi động lại.
+
+Xem [ghi công và giấy phép](THIRD-PARTY-NOTICES.md) để tra các gói NuGet, nguồn dữ liệu từ điển và điều kiện dùng EPPlus NonCommercial, QuestPDF Community.
+
 ## Chạy local
 
 Cần .NET SDK 10, PostgreSQL và công cụ `dotnet-ef` 10.x. Tạo database phát triển riêng. Trong PowerShell, từ thư mục gốc repo, thay các giá trị mẫu bằng cấu hình local của bạn.

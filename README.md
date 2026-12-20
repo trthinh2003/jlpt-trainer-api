@@ -6,6 +6,17 @@ An ASP.NET Core API for studying Japanese at JLPT levels N5–N1. It provides vo
 
 The learner interface lives in the companion [Vue frontend](https://github.com/trthinh2003/jlpt-trainer-fe-vue/blob/master/README.md).
 
+## Kotoba Battle
+
+<img src="docs/screenshots/battle.png" width="480" alt="Solo practice in the Vue client with sample vocabulary">
+
+The API scores 60-second vocabulary rounds for N5, N4 and N3. Apply `AddBattles` and `AddBattleDueMode` with the migration script below. All battle endpoints require a bearer token.
+
+- **Solo** — `POST /api/battles` with `{"level":5,"dueOnly":false}` starts a round. Set `dueOnly` to true to practice due cards. `GET /api/battles` returns the learner’s history. Answers leave the review schedule intact.
+- **Friends** — `POST /api/duels` handles room actions. SignalR sends updates via Long Polling at `/api/duels/live`. Creating and joining rooms is enabled by default in Development. Set `Battle__AllowNewDuels=true` to enable it in other environments. Rooms live in a single API process and expire on restart.
+
+See [third-party notices](THIRD-PARTY-NOTICES.md) for the NuGet inventory, dictionary attribution, and the conditions for EPPlus NonCommercial and QuestPDF Community.
+
 ## Run locally
 
 Install the .NET 10 SDK, PostgreSQL, and `dotnet-ef` 10.x. Create a development database. From the repository root in PowerShell, replace the example settings with your local values.

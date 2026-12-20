@@ -1,5 +1,9 @@
 ﻿using System.Text;
 using System.Threading.RateLimiting;
+using System.Security.Claims;
+using JlptTrainer.Api.Controllers;
+using JlptTrainer.Application.Battles.Duels;
+using Microsoft.AspNetCore.Http.Connections;
 using JlptTrainer.Api.Auth;
 using JlptTrainer.Api.Middleware;
 using JlptTrainer.Application;
@@ -12,6 +16,8 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddSingleton<DuelRooms>();
+builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -72,6 +78,13 @@ builder.Services.AddAuthorization(options => options.AddPolicy(CatalogAuthorizat
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("duels", context => RateLimitPartition.GetTokenBucketLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = 12, TokensPerPeriod = 6, ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+            AutoReplenishment = true
+        }));
     options.AddPolicy("password-reset", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
@@ -106,6 +119,12 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<DuelHub>("/api/duels/live", options =>
+{
+    options.Transports = HttpTransportType.LongPolling;
+    options.LongPolling.PollTimeout = TimeSpan.FromSeconds(25);
+    options.CloseOnAuthenticationExpiration = true;
+});
 
 app.Run();
 

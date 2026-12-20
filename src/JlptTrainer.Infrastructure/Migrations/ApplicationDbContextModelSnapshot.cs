@@ -102,6 +102,73 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.ToTable("audio_lesson_words", (string)null);
                 });
 
+            modelBuilder.Entity("JlptTrainer.Domain.Entities.Battle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Combo")
+                        .HasColumnType("integer")
+                        .HasColumnName("combo");
+
+                    b.Property<bool>("DueOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("due_only");
+
+                    b.Property<int>("EnemyHp")
+                        .HasColumnType("integer")
+                        .HasColumnName("enemy_hp");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer")
+                        .HasColumnName("level");
+
+                    b.Property<string>("Moves")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("moves");
+
+                    b.Property<int>("PlayerHp")
+                        .HasColumnType("integer")
+                        .HasColumnName("player_hp");
+
+                    b.Property<string>("Questions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("questions");
+
+                    b.Property<int>("RulesVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("rules_version");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_battles");
+
+                    b.HasIndex("UserId", "StartedAt", "Id")
+                        .HasDatabaseName("ix_battles_user_id_started_at_id");
+
+                    b.ToTable("battles", (string)null);
+                });
+
             modelBuilder.Entity("JlptTrainer.Domain.Entities.GrammarPoint", b =>
                 {
                     b.Property<Guid>("Id")
@@ -756,6 +823,16 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasConstraintName("fk_audio_lesson_words_vocabs_vocab_id");
 
                     b.Navigation("Vocab");
+                });
+
+            modelBuilder.Entity("JlptTrainer.Domain.Entities.Battle", b =>
+                {
+                    b.HasOne("JlptTrainer.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_battles_users_user_id");
                 });
 
             modelBuilder.Entity("JlptTrainer.Domain.Entities.MockTest", b =>

@@ -10,6 +10,7 @@ namespace JlptTrainer.Infrastructure.Persistence
     {
         public DbSet<User> Users => Set<User>();
         public DbSet<Vocab> Vocabs => Set<Vocab>();
+        public DbSet<Battle> Battles => Set<Battle>();
         public DbSet<VideoLesson> VideoLessons => Set<VideoLesson>();
         public DbSet<AudioLesson> AudioLessons => Set<AudioLesson>();
         public DbSet<Kanji> Kanjis => Set<Kanji>();

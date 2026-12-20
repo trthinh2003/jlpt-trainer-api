@@ -17,6 +17,22 @@ namespace JlptTrainer.Application.UnitTests.Vocabs
             new(_writer, Substitute.For<IApplicationDbContext>(), _excelReader, new CreateVocabCommandValidator());
 
         [Fact]
+        public async Task Handle_CompositeLevel_IsRejectedAtPhysicalRow()
+        {
+            _excelReader.ReadSheet(Arg.Any<Stream>()).Returns(new List<ExcelSheetRow>
+            {
+                Row(7, ("Word", "食べる"), ("Reading", "たべる"), ("Meaning", "ăn"), ("Level", "N1,N2"))
+            });
+            _writer.InsertMissingAsync(Arg.Any<IReadOnlyList<Vocab>>(), CancellationToken.None)
+                .Returns(call => call.Arg<IReadOnlyList<Vocab>>()!.Count);
+
+            var result = await CreateHandler().Handle(new ImportVocabFromExcelCommand([1]), CancellationToken.None);
+
+            result.AcceptedCount.Should().Be(0);
+            result.Errors.Should().ContainSingle().Which.RowNumber.Should().Be(7);
+        }
+
+        [Fact]
         public async Task Handle_WithValidRows_ShouldImportAllVocabs()
         {
             var rows = new List<ExcelSheetRow>

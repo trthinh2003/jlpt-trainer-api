@@ -14,6 +14,50 @@ public sealed class CatalogImportEndpointsTests(CustomWebApplicationFactory fact
     : IClassFixture<CustomWebApplicationFactory>
 {
     [Theory]
+    [InlineData("vocabs", "複合級")]
+    [InlineData("kanjis", "複")]
+    [InlineData("grammarpoints", "複合級")]
+    public async Task CompositeLevel_IsRejectedByPreviewAndImport(string catalog, string key)
+    {
+        using var manager = factory.CreateClient();
+        await manager.AuthenticateAsCatalogManagerAsync(factory);
+        var path = $"/api/{catalog}/import";
+        using var template = new MemoryStream(await manager.GetByteArrayAsync($"{path}/template"));
+        using var package = new XLWorkbook(template);
+        var sheet = package.Worksheet(1);
+        var levelColumn = sheet.Row(1).CellsUsed().Single(c => c.GetString() == "Level").Address.ColumnNumber;
+        sheet.Range(2, 1, 2, levelColumn).CopyTo(sheet.Cell(7, 1));
+        sheet.Range(2, 1, 3, levelColumn).Clear();
+        sheet.Cell(7, 1).Value = key;
+        sheet.Cell(7, levelColumn).Value = "N1,N2";
+        using var original = new MemoryStream();
+        package.SaveAs(original);
+        var bytes = original.ToArray();
+
+        using var preview = await UploadAsync(manager, $"{path}/preview", bytes);
+        preview.EnsureSuccessStatusCode();
+        var check = await preview.Content.ReadFromJsonAsync<PreviewSummary>();
+        Assert.NotNull(check);
+        Assert.Equal(0, check.ReadyCount);
+        var error = Assert.Single(check.Errors);
+        Assert.Equal(7, error.RowNumber);
+        Assert.Contains("N1,N2", error.Message);
+
+        using var import = await UploadAsync(manager, path, bytes);
+        import.EnsureSuccessStatusCode();
+        var result = await import.Content.ReadFromJsonAsync<ImportSummary>();
+        Assert.NotNull(result);
+        Assert.Equal(0, result.SuccessCount);
+        Assert.Equal(check.Errors, result.Errors);
+
+        // A corrected N3 row must still be available, even for the grammar key that includes level.
+        sheet.Cell(7, levelColumn).Value = "N3";
+        using var corrected = await UploadAsync(manager, $"{path}/preview", SaveWorkbook(package));
+        corrected.EnsureSuccessStatusCode();
+        Assert.Equal(1, (await corrected.Content.ReadFromJsonAsync<PreviewSummary>())!.ReadyCount);
+    }
+
+    [Theory]
     [InlineData("vocabs", 3)]
     [InlineData("kanjis", 4)]
     [InlineData("grammarpoints", 2)]

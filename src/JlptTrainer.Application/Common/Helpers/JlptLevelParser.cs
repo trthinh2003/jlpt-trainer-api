@@ -10,13 +10,15 @@ namespace JlptTrainer.Application.Common.Helpers
 
             if (string.IsNullOrWhiteSpace(raw))
             {
-                return true; 
+                return true;
             }
 
-            var trimmed = raw.Trim().ToUpperInvariant();
+            var trimmed = raw.Trim();
 
-            if (trimmed.StartsWith('N') && Enum.TryParse(trimmed, out level))
+            // Enum.TryParse combines comma-separated names, so "N1,N2" would become N3.
+            if (trimmed is ['N' or 'n', >= '1' and <= '5'])
             {
+                level = (JlptLevel)(trimmed[1] - '0');
                 return true;
             }
 

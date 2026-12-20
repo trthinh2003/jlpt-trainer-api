@@ -9,6 +9,32 @@ namespace JlptTrainer.Application.UnitTests.ReviewCards
         private static readonly DateTimeOffset ReviewedAt = new(2026, 7, 22, 8, 0, 0, TimeSpan.Zero);
 
         [Fact]
+        public void GoodAfterAgain_StartsFirstCorrectInterval()
+        {
+            var again = SrsCalculator.Calculate(2.5, 3, 15, ReviewGrade.Again, ReviewedAt);
+            var good = SrsCalculator.Calculate(again.EaseFactor, again.Repetitions, again.IntervalDays, ReviewGrade.Good, ReviewedAt.AddDays(1));
+            good.Repetitions.Should().Be(1);
+            good.IntervalDays.Should().Be(1);
+        }
+
+        [Theory]
+        [InlineData(ReviewGrade.Hard, 2.36)]
+        [InlineData(ReviewGrade.Easy, 2.60)]
+        public void ThirdCorrectReview_UsesPreviousEaseForInterval(ReviewGrade grade, double expectedEase)
+        {
+            var result = SrsCalculator.Calculate(2.5, 2, 6, grade, ReviewedAt);
+            result.IntervalDays.Should().Be(15);
+            result.EaseFactor.Should().BeApproximately(expectedEase, 0.000001);
+        }
+
+        [Fact]
+        public void InvalidGrade_IsRejected()
+        {
+            var act = () => SrsCalculator.Calculate(2.5, 0, 0, (ReviewGrade)99, ReviewedAt);
+            act.Should().Throw<ArgumentOutOfRangeException>();
+        }
+
+        [Fact]
         public void Calculate_WhenGradeIsAgain_ShouldResetRepetitionsAndReviewTomorrow()
         {       
             var result = SrsCalculator.Calculate(  // Arrange: thẻ đã ôn được 3 lần đúng liên tiếp, giờ quên

@@ -2,9 +2,9 @@
 
 ## Excel and PDF exports
 
-[Dependency injection](src/JlptTrainer.Infrastructure/DependencyInjection.cs) selects EPPlus NonCommercial and QuestPDF Community. Check eligibility for the organization and use case before deploying or redistributing the API.
+[Dependency injection](src/JlptTrainer.Infrastructure/DependencyInjection.cs) uses ClosedXML and selects QuestPDF Community. Check eligibility for the organization and use case before deploying or redistributing the API.
 
-- **EPPlus Software AB** supplies EPPlus 7.5.2, EPPlus.Interfaces and EPPlus.System.Drawing. This configuration uses the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/). Commercial use requires an appropriate [commercial license](https://epplussoftware.com/en/LicenseOverview). Include the license text or URL and any required notices when distributing the software.
+- **ClosedXML** and its spreadsheet dependencies are distributed under MIT and Apache-2.0 licenses. Preserve the applicable copyright notices, license texts and NOTICE files when redistributing binaries.
 - **QuestPDF** 2024.10.3 ships a license selection guide in [PackageLicense.md](https://www.nuget.org/packages/QuestPDF/2024.10.3/License). Use the terms for the installed version and check [eligibility](https://www.questpdf.com/license/) before upgrading.
 - **Lato** © 2010–2014 by tyPoland Łukasz Dziedzic, reserved font name “Lato”. QuestPDF includes Lato under the [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/). Keep the supplied OFL.txt with redistributed font files.
 
@@ -20,15 +20,20 @@ Snapshot of the API project’s .NET 10 restore, including transitive and build 
 
 | Package | Authors in package metadata | License |
 | --- | --- | --- |
+| [ClosedXML/0.105.1](https://www.nuget.org/packages/ClosedXML/0.105.1) | Jan Havlíček, Francois Botha, Aleksei Pankratev, Manuel de Leon, Amir Ghezelbash | MIT |
+| [ClosedXML.Parser/2.0.0](https://www.nuget.org/packages/ClosedXML.Parser/2.0.0) | Jan Havlíček | MIT |
+| [DocumentFormat.OpenXml/3.1.1](https://www.nuget.org/packages/DocumentFormat.OpenXml/3.1.1) | Microsoft | MIT |
+| [DocumentFormat.OpenXml.Framework/3.1.1](https://www.nuget.org/packages/DocumentFormat.OpenXml.Framework/3.1.1) | Microsoft | MIT |
+| [ExcelNumberFormat/1.1.0](https://www.nuget.org/packages/ExcelNumberFormat/1.1.0) | ExcelNumberFormat developers | MIT |
+| [RBush.Signed/4.0.0](https://www.nuget.org/packages/RBush.Signed/4.0.0) | viceroypenguin | MIT |
+| [SixLabors.Fonts/1.0.0](https://www.nuget.org/packages/SixLabors.Fonts/1.0.0) | Six Labors and contributors | Apache-2.0 |
+| [System.IO.Packaging/8.0.1](https://www.nuget.org/packages/System.IO.Packaging/8.0.1) | Microsoft | MIT |
 | [AWSSDK.Core/4.1.1.1](https://www.nuget.org/packages/AWSSDK.Core/4.1.1.1) | Amazon Web Services | Apache-2.0 |
 | [AWSSDK.Extensions.Numerics/4.1.0](https://www.nuget.org/packages/AWSSDK.Extensions.Numerics/4.1.0) | Amazon Web Services | Apache-2.0 |
 | [AWSSDK.S3/4.1.2](https://www.nuget.org/packages/AWSSDK.S3/4.1.2) | Amazon Web Services | Apache-2.0 |
 | [BCrypt.Net-Next/4.0.3](https://www.nuget.org/packages/BCrypt.Net-Next/4.0.3) | Chris McKee, Ryan D. Emerle, Damien Miller | [MIT](https://github.com/BcryptNet/bcrypt.net/blob/main/licence.txt) |
 | [Dapper/2.1.35](https://www.nuget.org/packages/Dapper/2.1.35) | Sam Saffron,Marc Gravell,Nick Craver | Apache-2.0 |
 | [EFCore.NamingConventions/10.0.1](https://www.nuget.org/packages/EFCore.NamingConventions/10.0.1) | Shay Rojansky | Apache-2.0 |
-| [EPPlus/7.5.2](https://www.nuget.org/packages/EPPlus/7.5.2) | EPPlus Software AB | PolyForm Noncommercial 1.0.0 or commercial |
-| [EPPlus.Interfaces/7.5.0](https://www.nuget.org/packages/EPPlus.Interfaces/7.5.0) | EPPlus.Interfaces | PolyForm Noncommercial 1.0.0 or commercial |
-| [EPPlus.System.Drawing/7.5.0](https://www.nuget.org/packages/EPPlus.System.Drawing/7.5.0) | EPPlus.System.Drawing | PolyForm Noncommercial 1.0.0 or commercial |
 | [FluentValidation/11.10.0](https://www.nuget.org/packages/FluentValidation/11.10.0) | Jeremy Skinner | Apache-2.0 |
 | [FluentValidation.DependencyInjectionExtensions/11.10.0](https://www.nuget.org/packages/FluentValidation.DependencyInjectionExtensions/11.10.0) | Jeremy Skinner | Apache-2.0 |
 | [Humanizer.Core/2.14.1](https://www.nuget.org/packages/Humanizer.Core/2.14.1) | Mehdi Khalili, Claire Novotny | MIT |
@@ -56,10 +61,8 @@ Snapshot of the API project’s .NET 10 restore, including transitive and build 
 | [Microsoft.IdentityModel.Protocols/8.19.2](https://www.nuget.org/packages/Microsoft.IdentityModel.Protocols/8.19.2) | Microsoft | MIT |
 | [Microsoft.IdentityModel.Protocols.OpenIdConnect/8.19.2](https://www.nuget.org/packages/Microsoft.IdentityModel.Protocols.OpenIdConnect/8.19.2) | Microsoft | MIT |
 | [Microsoft.IdentityModel.Tokens/8.23.0](https://www.nuget.org/packages/Microsoft.IdentityModel.Tokens/8.23.0) | Microsoft | MIT |
-| [Microsoft.IO.RecyclableMemoryStream/3.0.1](https://www.nuget.org/packages/Microsoft.IO.RecyclableMemoryStream/3.0.1) | Microsoft | MIT |
 | [Microsoft.OpenApi/1.6.14](https://www.nuget.org/packages/Microsoft.OpenApi/1.6.14) | Microsoft | MIT |
 | [Microsoft.VisualStudio.SolutionPersistence/1.0.52](https://www.nuget.org/packages/Microsoft.VisualStudio.SolutionPersistence/1.0.52) | Microsoft | MIT |
-| [Microsoft.Win32.SystemEvents/8.0.0](https://www.nuget.org/packages/Microsoft.Win32.SystemEvents/8.0.0) | Microsoft | MIT |
 | [Mono.TextTemplating/3.0.0](https://www.nuget.org/packages/Mono.TextTemplating/3.0.0) | Mikayla Hutchinson | MIT |
 | [Newtonsoft.Json/13.0.4](https://www.nuget.org/packages/Newtonsoft.Json/13.0.4) | James Newton-King | MIT |
 | [Npgsql/10.0.3](https://www.nuget.org/packages/Npgsql/10.0.3) | Shay Rojansky,Nikita Kazmin,Brar Piening,Nino Floris,Yoh Deadfall,Austin Drenski,Emil Lenngren,Francisco Figueiredo Jr.,Kenji Uno | PostgreSQL |
@@ -74,14 +77,11 @@ Snapshot of the API project’s .NET 10 restore, including transitive and build 
 | [Swashbuckle.AspNetCore.SwaggerGen/6.9.0](https://www.nuget.org/packages/Swashbuckle.AspNetCore.SwaggerGen/6.9.0) | domaindrivendev | MIT |
 | [Swashbuckle.AspNetCore.SwaggerUI/6.9.0](https://www.nuget.org/packages/Swashbuckle.AspNetCore.SwaggerUI/6.9.0) | domaindrivendev | MIT |
 | [System.CodeDom/6.0.0](https://www.nuget.org/packages/System.CodeDom/6.0.0) | Microsoft | MIT |
-| [System.ComponentModel.Annotations/5.0.0](https://www.nuget.org/packages/System.ComponentModel.Annotations/5.0.0) | Microsoft | MIT |
 | [System.Composition/9.0.0](https://www.nuget.org/packages/System.Composition/9.0.0) | Microsoft | MIT |
 | [System.Composition.AttributedModel/9.0.0](https://www.nuget.org/packages/System.Composition.AttributedModel/9.0.0) | Microsoft | MIT |
 | [System.Composition.Convention/9.0.0](https://www.nuget.org/packages/System.Composition.Convention/9.0.0) | Microsoft | MIT |
 | [System.Composition.Hosting/9.0.0](https://www.nuget.org/packages/System.Composition.Hosting/9.0.0) | Microsoft | MIT |
 | [System.Composition.Runtime/9.0.0](https://www.nuget.org/packages/System.Composition.Runtime/9.0.0) | Microsoft | MIT |
 | [System.Composition.TypedParts/9.0.0](https://www.nuget.org/packages/System.Composition.TypedParts/9.0.0) | Microsoft | MIT |
-| [System.Drawing.Common/8.0.4](https://www.nuget.org/packages/System.Drawing.Common/8.0.4) | Microsoft | MIT |
 | [System.IdentityModel.Tokens.Jwt/8.23.0](https://www.nuget.org/packages/System.IdentityModel.Tokens.Jwt/8.23.0) | Microsoft | MIT |
 | [System.IO.Hashing/11.0.0](https://www.nuget.org/packages/System.IO.Hashing/11.0.0) | Microsoft | MIT |
-| [System.Security.Cryptography.Pkcs/10.0.15](https://www.nuget.org/packages/System.Security.Cryptography.Pkcs/10.0.15) | Microsoft | MIT |

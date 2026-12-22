@@ -2,7 +2,6 @@ using JlptTrainer.Application.Battles.Duels;
 using JlptTrainer.Application.Common.Exceptions;
 using JlptTrainer.Domain.Entities;
 using JlptTrainer.Domain.Enums;
-using Xunit.Abstractions;
 
 namespace JlptTrainer.Application.UnitTests;
 
@@ -16,12 +15,7 @@ public class DuelRoomTests
 
     private readonly Clock clock = new();
     private readonly DuelRooms rooms;
-    private readonly ITestOutputHelper output;
-    public DuelRoomTests(ITestOutputHelper output)
-    {
-        this.output = output;
-        rooms = new(clock);
-    }
+    public DuelRoomTests() => rooms = new(clock);
     private static BattleQuestion[] Deck() => Enumerable.Range(1, 14)
         .Select(i => new BattleQuestion(Guid.NewGuid(), Guid.NewGuid(), i.ToString(), ["yes", "a", "b", "c"], 0))
         .ToArray();
@@ -159,17 +153,17 @@ public class DuelRoomTests
     }
 
     [Fact]
-    public void LateGuestJoin_ObservesRoomStateWithoutDecidingPolicy()
+    public void LateGuestJoin_GivesTheHostTenSecondsToReturn()
     {
         var a = Guid.NewGuid();
         var code = rooms.Create(a, JlptLevel.N5, Deck()).Mine.Code;
         clock.Now = clock.Now.AddSeconds(15);
-        var joined = rooms.Apply(Guid.NewGuid(), new("join", code));
-        var phase = rooms.Apply(a, new("sync", code)).Mine.Phase;
-        output.WriteLine($"Observed room phase after late join: {phase}");
-        // Both outcomes are documented pending a product decision on when heartbeat starts.
-        Assert.Contains(phase, new[] { "waiting", "cancelled" });
-        Assert.True(joined.Mine.OpponentJoined);
+        var b = Guid.NewGuid();
+        Assert.True(rooms.Apply(b, new("join", code)).Mine.OpponentJoined);
+        clock.Now = clock.Now.AddMilliseconds(9999);
+        Assert.Equal("waiting", rooms.Apply(b, new("sync", code)).Mine.Phase);
+        clock.Now = clock.Now.AddMilliseconds(1);
+        Assert.Equal("cancelled", rooms.Apply(b, new("sync", code)).Mine.Phase);
     }
 
     [Fact]

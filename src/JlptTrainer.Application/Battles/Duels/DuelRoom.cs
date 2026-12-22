@@ -34,6 +34,7 @@ internal sealed class DuelRoom(string code, Guid owner, JlptLevel level, BattleQ
             Random.Shared.Shuffle(choices.AsSpan());
             return q with { Id = Guid.NewGuid(), Choices = choices, Correct = Array.IndexOf(choices, q.Choices[q.Correct]) };
         }).ToArray(), now);
+        host.Seen = now;
         Sequence++;
     }
 

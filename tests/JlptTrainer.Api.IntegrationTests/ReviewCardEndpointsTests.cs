@@ -384,6 +384,9 @@ namespace JlptTrainer.Api.IntegrationTests
         [Theory]
         [InlineData("cardType=3")]
         [InlineData("level=9")]
+        [InlineData("maxCards=-1")]
+        [InlineData("maxCards=0")]
+        [InlineData("maxCards=101")]
         public async Task DueCards_RejectsInvalidFilters(string query)
         {
             await _client.AuthenticateAsync();

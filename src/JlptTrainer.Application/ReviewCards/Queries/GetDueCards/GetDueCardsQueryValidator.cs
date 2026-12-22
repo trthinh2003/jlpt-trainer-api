@@ -6,6 +6,7 @@ public sealed class GetDueCardsQueryValidator : AbstractValidator<GetDueCardsQue
 {
     public GetDueCardsQueryValidator()
     {
+        RuleFor(x => x.MaxCards).InclusiveBetween(1, 100);
         RuleFor(x => x.CardType).IsInEnum();
         RuleFor(x => x.Level).IsInEnum();
     }

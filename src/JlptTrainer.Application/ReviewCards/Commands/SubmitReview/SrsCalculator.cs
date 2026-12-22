@@ -7,6 +7,7 @@ namespace JlptTrainer.Application.ReviewCards.Commands.SubmitReview
     {
         private const double MinEaseFactor = 1.3;
         private const double DefaultEaseFactor = 2.5;
+        private const int MaxIntervalDays = 365;
 
         public static SrsResult Calculate(
             double currentEaseFactor,
@@ -43,7 +44,7 @@ namespace JlptTrainer.Application.ReviewCards.Commands.SubmitReview
             {
                 1 => 1,
                 2 => 6,
-                _ => (int)Math.Round(currentIntervalDays * currentEaseFactor)
+                _ => (int)Math.Min(Math.Round(currentIntervalDays * currentEaseFactor), MaxIntervalDays)
             };
 
             // công thức gốc SM-2 điều chỉnh EaseFactor theo chất lượng trả lời

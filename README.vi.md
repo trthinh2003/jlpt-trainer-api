@@ -56,7 +56,7 @@ Chạy lại `.\scripts\update-database.ps1` khi repo có migration mới. Scrip
 
 Người học đã đăng nhập có thể gọi `POST /api/reviewcards/batch` với `cardType` (0 cho từ vựng, 1 cho Kanji, 2 cho ngữ pháp) và `referenceIds` chứa từ 1 đến 20 ID cùng loại. Phản hồi trả các ID duy nhất theo `addedIds`, `alreadyAddedIds` và `missingIds`. Gửi lại giữ lịch ôn của thẻ đã có. Route `POST /api/reviewcards/kanji/batch` vẫn nhận riêng danh sách ID Kanji qua `referenceIds`.
 
-`GET /api/reviewcards/due` nhận hai bộ lọc tùy chọn `cardType` (0 cho từ vựng, 1 cho Kanji, 2 cho ngữ pháp) và `level` (1 đến 5). API lọc thẻ đến hạn của người đăng nhập trước khi áp dụng `maxCards`, mặc định là 20.
+`GET /api/reviewcards/due` nhận hai bộ lọc tùy chọn `cardType` (0 cho từ vựng, 1 cho Kanji, 2 cho ngữ pháp) và `level` (1 đến 5). API lọc thẻ đến hạn của người đăng nhập trước khi áp dụng `maxCards` (1 đến 100), mặc định là 20.
 
 `GET /api/reviewcards` liệt kê thẻ đã lưu của người đăng nhập, hỗ trợ `cardType`, `level`, `due`, `search`, `pageNumber` và `pageSize`. `DELETE /api/reviewcards/{id}` gỡ thẻ của chủ sở hữu và giữ lịch sử ôn cùng học liệu trong kho.
 

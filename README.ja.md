@@ -56,7 +56,7 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
 
 ログインした学習者は `POST /api/reviewcards/batch` で `cardType`（語彙は 0、漢字は 1、文法は 2）と同じ種類の教材 ID を 1〜20 件含む `referenceIds` を送信できます。重複を除いた教材 ID は、新規追加の `addedIds`、登録済みの `alreadyAddedIds`、見つからない `missingIds` に分けて返ります。再送しても既存カードの復習予定は保持されます。`POST /api/reviewcards/kanji/batch` では従来どおり `referenceIds` に漢字 ID を指定できます。
 
-`GET /api/reviewcards/due` では、`cardType`（語彙は 0、漢字は 1、文法は 2）と `level`（1〜5）を任意で指定できます。ログインした学習者の復習期限を迎えたカードを絞り込んでから、既定値が 20 の `maxCards` を適用します。
+`GET /api/reviewcards/due` では、`cardType`（語彙は 0、漢字は 1、文法は 2）と `level`（1〜5）を任意で指定できます。ログインした学習者の復習期限を迎えたカードを絞り込んでから、既定値が 20 の `maxCards`（1〜100）を適用します。
 
 `GET /api/reviewcards` でログイン中の学習者が保存したカードを取得できます。`cardType`、`level`、`due`、`search`、`pageNumber`、`pageSize` を指定できます。`DELETE /api/reviewcards/{id}` は自分のカードを削除し、復習履歴と共有教材を保持します。
 

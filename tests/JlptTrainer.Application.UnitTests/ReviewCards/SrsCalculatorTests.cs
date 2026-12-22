@@ -27,6 +27,26 @@ namespace JlptTrainer.Application.UnitTests.ReviewCards
             result.EaseFactor.Should().BeApproximately(expectedEase, 0.000001);
         }
 
+        [Theory]
+        [InlineData(ReviewGrade.Good)]
+        [InlineData(ReviewGrade.Easy)]
+        public void RepeatedCorrectReviews_StopAtOneYear(ReviewGrade grade)
+        {
+            var state = SrsCalculator.InitialState(ReviewedAt);
+            for (var i = 0; i < 100; i++)
+                state = SrsCalculator.Calculate(state.EaseFactor, state.Repetitions, state.IntervalDays, grade, ReviewedAt);
+
+            state.IntervalDays.Should().Be(365);
+            state.NextReviewDate.Should().Be(ReviewedAt.AddDays(365));
+        }
+
+        [Fact]
+        public void IntervalSavedBeforeTheLimit_IsBroughtBackToOneYear()
+        {
+            var result = SrsCalculator.Calculate(2.5, 16, 2_270_500, ReviewGrade.Good, ReviewedAt);
+            result.IntervalDays.Should().Be(365);
+        }
+
         [Fact]
         public void InvalidGrade_IsRejected()
         {

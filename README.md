@@ -56,7 +56,7 @@ Run `./scripts/update-database.ps1` whenever there are new migrations. The scrip
 
 Signed-in learners can send `POST /api/reviewcards/batch` with `cardType` (0 for vocabulary, 1 for Kanji, 2 for grammar) and `referenceIds`, an array of 1 to 20 IDs from that catalog. The response groups the unique reference IDs into `addedIds`, `alreadyAddedIds`, and `missingIds`. Retrying preserves the schedule of each existing card. `POST /api/reviewcards/kanji/batch` also accepts Kanji IDs with the original `referenceIds` request body.
 
-`GET /api/reviewcards/due` accepts optional `cardType` (0 for vocabulary, 1 for Kanji, 2 for grammar) and `level` (1 to 5). It filters the signed-in learner's due cards before applying `maxCards`, which defaults to 20.
+`GET /api/reviewcards/due` accepts optional `cardType` (0 for vocabulary, 1 for Kanji, 2 for grammar) and `level` (1 to 5). It filters the signed-in learner's due cards before applying `maxCards` (1 to 100), which defaults to 20.
 
 `GET /api/reviewcards` lists the signed-in learner's saved cards. It accepts `cardType`, `level`, `due`, `search`, `pageNumber` and `pageSize`. `DELETE /api/reviewcards/{id}` removes an owned card and preserves its review history and the shared material.
 

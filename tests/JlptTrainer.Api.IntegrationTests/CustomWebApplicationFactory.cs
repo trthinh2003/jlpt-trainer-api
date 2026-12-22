@@ -30,6 +30,8 @@ namespace JlptTrainer.Api.IntegrationTests
                     ["Jwt:Issuer"] = "JlptTrainer.Api.Tests",
                     ["Jwt:Audience"] = "JlptTrainer.Client.Tests",
                     ["Jwt:ExpiryMinutes"] = "60",
+                    // Các test dùng chung một IP giả. SignInRateLimitTests đặt hạn mức riêng.
+                    ["RateLimits:SignInPerMinute"] = "10000",
                     ["PasswordReset:Enabled"] = "true",
                     ["PasswordReset:GmailAddress"] = "fixture@example.invalid",
                     ["PasswordReset:GmailAppPassword"] = "fixture-only"

@@ -1,9 +1,11 @@
-﻿using System.Text;
+﻿using System.Net;
+using System.Text;
 using System.Threading.RateLimiting;
 using System.Security.Claims;
 using JlptTrainer.Api.Controllers;
 using JlptTrainer.Application.Battles.Duels;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.HttpOverrides;
 using JlptTrainer.Api.Auth;
 using JlptTrainer.Api.Middleware;
 using JlptTrainer.Application;
@@ -85,6 +87,14 @@ builder.Services.AddRateLimiter(options =>
             TokenLimit = 12, TokensPerPeriod = 6, ReplenishmentPeriod = TimeSpan.FromSeconds(1),
             AutoReplenishment = true
         }));
+    options.AddPolicy("sign-in", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
+                .GetValue("RateLimits:SignInPerMinute", 20),
+            Window = TimeSpan.FromMinutes(1)
+        }));
     options.AddPolicy("password-reset", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
@@ -101,6 +111,17 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Chỉ tin header do reverse proxy trên cùng máy gửi.
+var forwarded = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    ForwardLimit = 1
+};
+forwarded.KnownIPNetworks.Clear();
+forwarded.KnownProxies.Clear();
+forwarded.KnownProxies.Add(IPAddress.Loopback);
+app.UseForwardedHeaders(forwarded);
 
 if (app.Environment.IsDevelopment())
 {

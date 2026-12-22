@@ -16,6 +16,7 @@ namespace JlptTrainer.Api.Controllers
     [Route("api/[controller]")]
     public class AuthController(ISender mediator) : ControllerBase
     {
+        [EnableRateLimiting("sign-in")]
         [HttpPost("register")]
         public async Task<ActionResult<AuthResult>> Register(RegisterCommand command, CancellationToken cancellationToken)
         {
@@ -23,6 +24,7 @@ namespace JlptTrainer.Api.Controllers
             return Ok(result);
         }
 
+        [EnableRateLimiting("sign-in")]
         [HttpPost("login")]
         public async Task<ActionResult<AuthResult>> Login(LoginCommand command, CancellationToken cancellationToken)
         {

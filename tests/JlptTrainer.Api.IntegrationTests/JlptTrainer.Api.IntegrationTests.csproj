@@ -16,6 +16,7 @@
 		<PackageReference Include="xunit.runner.visualstudio" />
 	</ItemGroup>
 	<ItemGroup>
+		<Using Include="JlptTrainer.Api.IntegrationTests.Infrastructure" />
 		<Using Include="Xunit" />
 	</ItemGroup>
 	<ItemGroup>

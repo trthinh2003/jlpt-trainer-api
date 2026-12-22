@@ -12,6 +12,7 @@ using JlptTrainer.Application.Vocabs.Queries.LookupWord;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace JlptTrainer.Api.Controllers
 {
@@ -36,6 +37,7 @@ namespace JlptTrainer.Api.Controllers
 
         /// tra từ qua Jisho API - gợi ý cách đọc/nghĩa (tiếng Anh) trước khi tạo Vocab thật.
         [HttpGet("lookup")]
+        [EnableRateLimiting("word-lookup")]
         public async Task<ActionResult<List<LookupWordResultDto>>> Lookup([FromQuery] string keyword, CancellationToken cancellationToken)
         {
             var result = await mediator.Send(new LookupWordQuery(keyword), cancellationToken);

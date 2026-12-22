@@ -96,6 +96,14 @@ builder.Services.AddRateLimiter(options =>
                 .GetValue("RateLimits:SignInPerMinute", 20),
             Window = TimeSpan.FromMinutes(1)
         }));
+    options.AddPolicy("word-lookup", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
+                .GetValue("RateLimits:WordLookupPerMinute", 30),
+            Window = TimeSpan.FromMinutes(1)
+        }));
     options.AddPolicy("password-reset", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));

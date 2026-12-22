@@ -1,10 +1,12 @@
 ﻿using JlptTrainer.Application.Common.Exceptions;
 using JlptTrainer.Application.Common.Interfaces;
 using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace JlptTrainer.Infrastructure.ExternalServices.Jisho
 {
-    public class JishoWordLookupService(HttpClient httpClient) : IWordLookupService
+    public class JishoWordLookupService(HttpClient httpClient, ILogger<JishoWordLookupService> logger) : IWordLookupService
     {
         public async Task<List<WordLookupResult>> SearchAsync(string keyword, CancellationToken cancellationToken = default)
         {
@@ -16,9 +18,10 @@ namespace JlptTrainer.Infrastructure.ExternalServices.Jisho
                     $"search/words?keyword={Uri.EscapeDataString(keyword)}",
                     cancellationToken);
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex) when (ex is HttpRequestException or JsonException)
             {
-                throw new ExternalServiceException("Jisho", ex.Message);
+                logger.LogWarning(ex, "Jisho lookup failed.");
+                throw new ExternalServiceException("Jisho", "Vui lòng thử lại sau.");
             }
             catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
             {

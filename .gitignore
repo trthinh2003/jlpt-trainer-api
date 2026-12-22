@@ -61,3 +61,4 @@ dist/
 *.pdb
 *.cache
 launchSettings.json.bak
+/JlptTrainer.Local/

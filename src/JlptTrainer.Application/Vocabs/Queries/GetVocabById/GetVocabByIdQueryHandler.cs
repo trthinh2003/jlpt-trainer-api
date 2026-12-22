@@ -11,7 +11,7 @@ namespace JlptTrainer.Application.Vocabs.Queries.GetVocabById
     {
         public async Task<VocabDto> Handle(GetVocabByIdQuery request, CancellationToken cancellationToken)
         {
-            var vocab = await dbContext.Vocabs
+            var vocab = await dbContext.Vocabs.IgnoreQueryFilters()
                 .Where(v => v.Id == request.Id)
                 .Select(v => new VocabDto(
                     v.Id,

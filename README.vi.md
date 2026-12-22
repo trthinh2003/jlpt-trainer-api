@@ -80,7 +80,7 @@ Backend dùng Gmail SMTP qua STARTTLS ở cổng 587. Khi triển khai, đặt `
 
 ## Quản lý kho học liệu
 
-Chạy `./scripts/update-database.ps1` để áp `AddUserRole` trước khi khởi động API. Tài khoản có sẵn và tài khoản mới mặc định là người học. Mọi tài khoản đã đăng nhập có thể xem kho và quản lý bộ ôn cá nhân. Quản lý kho được tạo, nhập và xóa từ vựng, kanji và ngữ pháp dùng chung. `GET /api/auth/me` trả `{ "canManageCatalog": true }` cho quản lý kho và `false` cho người học.
+Chạy `./scripts/update-database.ps1` để áp `AddUserRole` trước khi khởi động API. Tài khoản có sẵn và tài khoản mới mặc định là người học. Mọi tài khoản đã đăng nhập có thể xem kho và quản lý bộ ôn cá nhân. Quản lý kho được tạo, nhập và xóa từ vựng, kanji và ngữ pháp dùng chung. Khi xóa mục đang có người ôn, mục đó rời khỏi kho nhưng thẻ của họ vẫn giữ nguyên. `GET /api/auth/me` trả `{ "canManageCatalog": true }` cho quản lý kho và `false` cho người học.
 
 `GET /api/vocabs` nhận `search` tối đa 100 ký tự để tìm theo một phần của từ hoặc cách đọc. Có thể kết hợp `level`, `pageNumber` và `pageSize`. Quản lý kho gọi `PUT /api/vocabs/{id}/content` với `meaning`, `exampleSentence` và `exampleSentenceMeaning` để sửa nghĩa và ví dụ. Gửi `null` để xóa nội dung một ô ví dụ. API trả `204` khi lưu thành công và giữ nguyên ID từ cùng các thẻ ôn đã có.
 

@@ -1,4 +1,3 @@
-using JlptTrainer.Domain.Entities;
 using JlptTrainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -19,16 +18,21 @@ public sealed class GrammarKeyMigrationTests(CustomWebApplicationFactory factory
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261129025928_AddStudyRecommendationOffers");
 
-        var first = new GrammarPoint { Pattern = "〜つつ", Meaning = "trong khi", ExampleSentence = "最初の例" };
-        var second = new GrammarPoint { Pattern = first.Pattern, Meaning = first.Meaning, ExampleSentence = "次の例" };
-        db.GrammarPoints.AddRange(first, second);
-        await db.SaveChangesAsync();
+        // The current model has columns that this older schema lacks, so the rows go in as SQL.
+        string[] examples = ["最初の例", "次の例"];
+        foreach (var example in examples)
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO grammar_points (id, pattern, meaning, example_sentence, level, created_at)
+                VALUES ({Guid.NewGuid()}, '〜つつ', 'trong khi', {example}, 5, now())
+                """);
+        }
 
         var failure = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync());
         Assert.Contains("Duplicate grammar keys found", failure.MessageText);
-        var saved = await db.GrammarPoints.AsNoTracking().Where(item => item.Pattern == first.Pattern)
-            .Select(item => item.ExampleSentence).ToListAsync();
-        Assert.Equal(new[] { first.ExampleSentence, second.ExampleSentence }.Order(), saved.Order());
+        var saved = await db.Database
+            .SqlQuery<string>($"SELECT example_sentence AS \"Value\" FROM grammar_points WHERE pattern = '〜つつ'").ToListAsync();
+        Assert.Equal(examples.Order(), saved.Order());
         Assert.Contains("20261206052849_EnforceUniqueGrammarKeys", await db.Database.GetPendingMigrationsAsync());
     }
 }

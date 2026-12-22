@@ -11,7 +11,7 @@ namespace JlptTrainer.Application.Kanjis.Queries.GetKanjiById
     {
         public async Task<KanjiDto> Handle(GetKanjiByIdQuery request, CancellationToken cancellationToken)
         {
-            var kanji = await dbContext.Kanjis
+            var kanji = await dbContext.Kanjis.IgnoreQueryFilters()
                 .Where(k => k.Id == request.Id)
                 .Select(k => new KanjiDto(k.Id, k.Character, k.OnYomi, k.KunYomi, k.Meaning, k.StrokeCount, k.Level))
                 .FirstOrDefaultAsync(cancellationToken);

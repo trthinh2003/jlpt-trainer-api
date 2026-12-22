@@ -15,10 +15,11 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
             builder.Property(k => k.KunYomi).HasMaxLength(200);
             builder.Property(k => k.Meaning).HasMaxLength(500).IsRequired();
 
+            builder.HasQueryFilter(k => k.RetiredAt == null);
             builder.HasIndex(k => k.Level);
 
             // 1 ký tự kanji chỉ nên xuất hiện 1 lần trong bảng, tránh trùng lặp khi import Excel
-            builder.HasIndex(k => k.Character).IsUnique();
+            builder.HasIndex(k => k.Character).IsUnique().HasFilter("retired_at IS NULL");
         }
     }
 }

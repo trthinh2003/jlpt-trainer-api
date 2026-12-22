@@ -38,7 +38,7 @@ public sealed class ListStudyCardsHandler(IApplicationDbContext db, ICurrentUser
     {
         var userId = currentUser.UserId;
         var now = timeProvider.GetUtcNow();
-        var cards = db.ReviewCards.Where(card => card.UserId == userId);
+        var cards = db.ReviewCards.IgnoreQueryFilters().Where(card => card.UserId == userId);
         if (request.CardType is { } type) cards = cards.Where(card => card.CardType == type);
         if (request.Due is { } due) cards = cards.Where(card => (card.NextReviewDate <= now) == due);
 

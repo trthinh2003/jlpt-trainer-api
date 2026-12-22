@@ -11,7 +11,7 @@ namespace JlptTrainer.Application.GrammarPoints.Queries.GetGrammarPointById
     {
         public async Task<GrammarPointDto> Handle(GetGrammarPointByIdQuery request, CancellationToken cancellationToken)
         {
-            var grammarPoint = await dbContext.GrammarPoints
+            var grammarPoint = await dbContext.GrammarPoints.IgnoreQueryFilters()
                 .Where(g => g.Id == request.Id)
                 .Select(g => new GrammarPointDto(
                     g.Id, g.Pattern, g.Meaning, g.ExampleSentence, g.ExampleSentenceMeaning, g.Level))

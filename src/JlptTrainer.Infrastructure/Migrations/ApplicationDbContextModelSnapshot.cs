@@ -204,6 +204,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("pattern");
 
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retired_at");
+
                     b.HasKey("Id")
                         .HasName("pk_grammar_points");
 
@@ -212,7 +216,8 @@ namespace JlptTrainer.Infrastructure.Migrations
 
                     b.HasIndex("Pattern", "Meaning", "Level")
                         .IsUnique()
-                        .HasDatabaseName("ix_grammar_points_pattern_meaning_level");
+                        .HasDatabaseName("ix_grammar_points_pattern_meaning_level")
+                        .HasFilter("retired_at IS NULL");
 
                     b.ToTable("grammar_points", (string)null);
                 });
@@ -256,6 +261,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("on_yomi");
 
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retired_at");
+
                     b.Property<int>("StrokeCount")
                         .HasColumnType("integer")
                         .HasColumnName("stroke_count");
@@ -265,7 +274,8 @@ namespace JlptTrainer.Infrastructure.Migrations
 
                     b.HasIndex("Character")
                         .IsUnique()
-                        .HasDatabaseName("ix_kanjis_character");
+                        .HasDatabaseName("ix_kanjis_character")
+                        .HasFilter("retired_at IS NULL");
 
                     b.HasIndex("Level")
                         .HasDatabaseName("ix_kanjis_level");
@@ -531,51 +541,6 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.ToTable("review_events", (string)null);
                 });
 
-            modelBuilder.Entity("JlptTrainer.Domain.Entities.StudySession", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<int>("CardsReviewed")
-                        .HasColumnType("integer")
-                        .HasColumnName("cards_reviewed");
-
-                    b.Property<int>("CorrectCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("correct_count");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTimeOffset?>("EndedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ended_at");
-
-                    b.Property<DateTimeOffset>("StartedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("started_at");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_study_sessions");
-
-                    b.HasIndex("UserId", "StartedAt")
-                        .HasDatabaseName("ix_study_sessions_user_id_started_at");
-
-                    b.ToTable("study_sessions", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_study_sessions_valid_end_time", "ended_at IS NULL OR ended_at >= started_at");
-
-                            t.HasCheckConstraint("ck_study_sessions_valid_review_counts", "correct_count >= 0 AND correct_count <= cards_reviewed");
-                        });
-                });
-
             modelBuilder.Entity("JlptTrainer.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -727,6 +692,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("reading");
 
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retired_at");
+
                     b.Property<string>("Word")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -741,7 +710,8 @@ namespace JlptTrainer.Infrastructure.Migrations
 
                     b.HasIndex("Word", "Reading")
                         .IsUnique()
-                        .HasDatabaseName("ix_vocabs_word_reading");
+                        .HasDatabaseName("ix_vocabs_word_reading")
+                        .HasFilter("retired_at IS NULL");
 
                     b.ToTable("vocabs", (string)null);
                 });
@@ -889,16 +859,6 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_review_events_users_user_id");
-                });
-
-            modelBuilder.Entity("JlptTrainer.Domain.Entities.StudySession", b =>
-                {
-                    b.HasOne("JlptTrainer.Domain.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_study_sessions_users_user_id");
                 });
 
             modelBuilder.Entity("JlptTrainer.Domain.Entities.VocabImage", b =>

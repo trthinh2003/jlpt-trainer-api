@@ -48,7 +48,7 @@ public sealed class VocabImageHandlers(
 
     public async Task<VocabImageLink?> Handle(GetVocabImage request, CancellationToken ct)
     {
-        var vocab = await db.Vocabs.Where(item => item.Id == request.Id)
+        var vocab = await db.Vocabs.IgnoreQueryFilters().Where(item => item.Id == request.Id)
             .Select(item => new { Key = item.Image == null ? null : item.Image.ObjectKey })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException(nameof(Vocab), request.Id);
 

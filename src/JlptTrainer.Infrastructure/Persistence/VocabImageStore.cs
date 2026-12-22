@@ -16,7 +16,7 @@ public sealed class VocabImageStore(ApplicationDbContext db, TimeProvider clock)
     public async Task SetCurrentAsync(Guid id, string? key, DateTimeOffset retireAfter, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var locked = await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM vocabs WHERE id = {id} FOR UPDATE")
+        var locked = await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM vocabs WHERE id = {id} AND retired_at IS NULL FOR UPDATE")
             .ToListAsync(ct);
         if (locked.Count == 0) throw new NotFoundException(nameof(Vocab), id);
 

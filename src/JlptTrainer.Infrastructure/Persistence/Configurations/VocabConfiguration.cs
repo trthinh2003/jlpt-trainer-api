@@ -11,7 +11,8 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
             builder.Property(v => v.Word).HasMaxLength(100).IsRequired();
             builder.Property(v => v.Reading).HasMaxLength(100).IsRequired();
             builder.Property(v => v.Meaning).HasMaxLength(500).IsRequired();
-            builder.HasIndex(v => new { v.Word, v.Reading }).IsUnique();
+            builder.HasQueryFilter(v => v.RetiredAt == null);
+            builder.HasIndex(v => new { v.Word, v.Reading }).IsUnique().HasFilter("retired_at IS NULL");
             builder.HasOne(v => v.Image).WithOne().HasForeignKey<VocabImage>(image => image.VocabId)
                 .OnDelete(DeleteBehavior.SetNull);
 

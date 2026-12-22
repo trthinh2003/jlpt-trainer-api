@@ -18,7 +18,7 @@ namespace JlptTrainer.Application.ReviewCards.Queries.GetDueCards
             var now = timeProvider.GetUtcNow();
             var userId = currentUser.UserId;
 
-            var dueCards = dbContext.ReviewCards.Where(c => c.UserId == userId && c.NextReviewDate <= now);
+            var dueCards = dbContext.ReviewCards.IgnoreQueryFilters().Where(c => c.UserId == userId && c.NextReviewDate <= now);
             if (request.CardType is { } type)
             {
                 dueCards = dueCards.Where(c => c.CardType == type);

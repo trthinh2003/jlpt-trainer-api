@@ -302,7 +302,7 @@ namespace JlptTrainer.Api.IntegrationTests
         [InlineData(CardType.Vocab, "vocabs")]
         [InlineData(CardType.Kanji, "kanjis")]
         [InlineData(CardType.Grammar, "grammarpoints")]
-        public async Task Batch_RacingCatalogDeleteLeavesHistoryAndNoOrphanCards(CardType cardType, string catalogPath)
+        public async Task Batch_RacingCatalogDeleteKeepsExistingCardsReviewable(CardType cardType, string catalogPath)
         {
             await _client.AuthenticateAsync();
             using var manager = factory.CreateClient();
@@ -326,10 +326,15 @@ namespace JlptTrainer.Api.IntegrationTests
 
             using var scope = factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            Assert.False(await db.ReviewCards.AnyAsync(card => card.CardType == cardType && card.ReferenceId == deletedId));
+            Assert.True(await db.ReviewCards.AnyAsync(card => card.Id == previousCard));
             Assert.True(await db.ReviewEvents.AnyAsync(review => review.ReviewCardId == previousCard));
             var due = (await _client.GetFromJsonAsync<List<DueCardDto>>("/api/reviewcards/due"))!;
-            Assert.Equal(retainedId, Assert.Single(due).ReferenceId);
+            Assert.Equal(result.AddedIds.Order(), due.Select(card => card.ReferenceId).Order());
+            foreach (var card in due)
+            {
+                using var content = await _client.GetAsync($"/api/{catalogPath}/{card.ReferenceId}");
+                Assert.Equal(HttpStatusCode.OK, content.StatusCode);
+            }
         }
 
         private static async Task<ReviewCardAddition> AddBatchAsync(HttpClient client, CardType cardType, params Guid[] ids)

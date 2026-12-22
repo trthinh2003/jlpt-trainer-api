@@ -33,7 +33,7 @@ public sealed class GrammarCatalogWriter(ApplicationDbContext dbContext) : IGram
                         {exampleMeanings}::text[], {levels}::integer[], {createdAt}::timestamptz[])
                 AS entry(id, pattern, meaning, example_sentence, example_sentence_meaning, level, created_at)
             ORDER BY entry.pattern, entry.meaning, entry.level
-            ON CONFLICT (pattern, meaning, level) DO NOTHING
+            ON CONFLICT (pattern, meaning, level) WHERE retired_at IS NULL DO NOTHING
             """, cancellationToken);
     }
 

@@ -6,11 +6,11 @@ using MediatR;
 
 namespace JlptTrainer.Application.Vocabs.Commands.DeleteVocab
 {
-    public sealed class DeleteVocabCommandHandler(IReviewCardStore store) : IRequestHandler<DeleteVocabCommand>
+    public sealed class DeleteVocabCommandHandler(IReviewCardStore store, TimeProvider clock) : IRequestHandler<DeleteVocabCommand>
     {
         public async Task Handle(DeleteVocabCommand request, CancellationToken cancellationToken)
         {
-            if (!await store.DeleteContentAsync(CardType.Vocab, request.Id, cancellationToken))
+            if (!await store.RemoveContentAsync(CardType.Vocab, request.Id, clock.GetUtcNow(), cancellationToken))
             {
                 throw new NotFoundException(nameof(Vocab), request.Id);
             }

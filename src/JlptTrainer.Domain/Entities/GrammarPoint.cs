@@ -3,7 +3,7 @@ using JlptTrainer.Domain.Enums;
 
 namespace JlptTrainer.Domain.Entities
 {
-    public class GrammarPoint : BaseEntity
+    public class GrammarPoint : CatalogEntity
     {
         /// mẫu ngữ pháp, vd: 〜てください
         public string Pattern { get; set; } = string.Empty;

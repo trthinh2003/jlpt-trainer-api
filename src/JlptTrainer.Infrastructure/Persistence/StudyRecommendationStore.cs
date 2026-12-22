@@ -22,7 +22,7 @@ internal sealed class StudyRecommendationStore(DapperContext dapperContext) : IS
             WITH picked AS (
                 SELECT item.id, item.{prompt} AS prompt, {reading} AS reading, item.meaning, {sortOrder} AS sort_order
                 FROM {table} AS item
-                WHERE item.level = @Level
+                WHERE item.level = @Level AND item.retired_at IS NULL
                   AND NOT EXISTS (
                       SELECT 1 FROM review_cards AS card
                       WHERE card.user_id = @UserId AND card.card_type = @CardType AND card.reference_id = item.id

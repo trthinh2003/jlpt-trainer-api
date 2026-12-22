@@ -3,7 +3,7 @@ using JlptTrainer.Domain.Enums;
 
 namespace JlptTrainer.Domain.Entities
 {
-    public class Kanji : BaseEntity
+    public class Kanji : CatalogEntity
     {
         /// ký tự kanji, vd: 食
         public string Character { get; set; } = string.Empty;

@@ -80,7 +80,7 @@ The API sends mail through Gmail SMTP over STARTTLS on port 587. For deployment,
 
 ## Catalog management
 
-Run `./scripts/update-database.ps1` to apply `AddUserRole` before starting the API. Existing and newly registered accounts are learners by default. Any signed-in learner can browse the catalog and manage their own review cards. A catalog manager can create, import, and delete shared vocabulary, kanji, and grammar. `GET /api/auth/me` returns `{ "canManageCatalog": true }` for managers and `false` for learners.
+Run `./scripts/update-database.ps1` to apply `AddUserRole` before starting the API. Existing and newly registered accounts are learners by default. Any signed-in learner can browse the catalog and manage their own review cards. A catalog manager can create, import, and delete shared vocabulary, kanji, and grammar. Deleting an item that learners are reviewing removes it from the catalog but keeps their cards. `GET /api/auth/me` returns `{ "canManageCatalog": true }` for managers and `false` for learners.
 
 `GET /api/vocabs` accepts an optional `search` of up to 100 characters to match part of the word or reading. Combine it with `level`, `pageNumber`, and `pageSize`. Catalog managers can update a word's meaning and examples through `PUT /api/vocabs/{id}/content` with `meaning`, `exampleSentence`, and `exampleSentenceMeaning`. Send `null` to clear an example field. Success returns `204`. The word's ID and existing review cards are preserved.
 

@@ -3,7 +3,7 @@ using JlptTrainer.Domain.Enums;
 
 namespace JlptTrainer.Domain.Entities
 {
-    public class Vocab : BaseEntity
+    public class Vocab : CatalogEntity
     {
         public string Word { get; set; } = string.Empty;
         public string Reading { get; set; } = string.Empty;

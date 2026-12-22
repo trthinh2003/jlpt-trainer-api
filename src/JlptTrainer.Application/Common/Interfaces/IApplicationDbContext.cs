@@ -14,7 +14,6 @@ namespace JlptTrainer.Application.Common.Interfaces
         DbSet<GrammarPoint> GrammarPoints { get; }
         DbSet<ReviewCard> ReviewCards { get; }
         DbSet<ReviewEvent> ReviewEvents { get; }
-        DbSet<StudySession> StudySessions { get; }
         DbSet<MockTest> MockTests { get; }
         DbSet<MockTestAttempt> MockTestAttempts { get; }
 

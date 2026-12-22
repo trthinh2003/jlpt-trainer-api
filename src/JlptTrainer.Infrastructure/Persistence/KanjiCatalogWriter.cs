@@ -31,7 +31,7 @@ public sealed class KanjiCatalogWriter(ApplicationDbContext dbContext) : IKanjiC
                         {meanings}::text[], {strokeCounts}::integer[], {levels}::integer[], {createdAt}::timestamptz[])
                 AS entry(id, "character", on_yomi, kun_yomi, meaning, stroke_count, level, created_at)
             ORDER BY entry."character"
-            ON CONFLICT ("character") DO NOTHING
+            ON CONFLICT ("character") WHERE retired_at IS NULL DO NOTHING
             """, cancellationToken);
     }
 }

@@ -1,4 +1,5 @@
 using JlptTrainer.Application.ReviewCards;
+using JlptTrainer.Domain.Common;
 using JlptTrainer.Domain.Entities;
 using JlptTrainer.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -31,22 +32,32 @@ public sealed class ReviewCardStore(ApplicationDbContext dbContext) : IReviewCar
             requestedIds.Where(id => !present.Contains(id)).ToArray());
     }
 
-    public async Task<bool> DeleteContentAsync(CardType cardType, Guid referenceId, CancellationToken cancellationToken)
+    public async Task<bool> RemoveContentAsync(
+        CardType cardType, Guid referenceId, DateTimeOffset removedAt, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         if ((await LockContentAsync(cardType, [referenceId], cancellationToken)).Count == 0) return false;
 
-        await dbContext.ReviewCards.Where(card => card.CardType == cardType && card.ReferenceId == referenceId)
-            .ExecuteDeleteAsync(cancellationToken);
+        // Learners keep reviewing the cards they have, so their content has to stay.
+        var inUse = await dbContext.ReviewCards
+            .AnyAsync(card => card.CardType == cardType && card.ReferenceId == referenceId, cancellationToken);
         await (cardType switch
         {
-            CardType.Vocab => dbContext.Vocabs.Where(item => item.Id == referenceId).ExecuteDeleteAsync(cancellationToken),
-            CardType.Kanji => dbContext.Kanjis.Where(item => item.Id == referenceId).ExecuteDeleteAsync(cancellationToken),
-            CardType.Grammar => dbContext.GrammarPoints.Where(item => item.Id == referenceId).ExecuteDeleteAsync(cancellationToken),
+            CardType.Vocab => RemoveAsync(dbContext.Vocabs),
+            CardType.Kanji => RemoveAsync(dbContext.Kanjis),
+            CardType.Grammar => RemoveAsync(dbContext.GrammarPoints),
             _ => throw new ArgumentOutOfRangeException(nameof(cardType))
         });
         await transaction.CommitAsync(cancellationToken);
         return true;
+
+        Task<int> RemoveAsync<T>(IQueryable<T> items) where T : CatalogEntity
+        {
+            var item = items.Where(entry => entry.Id == referenceId);
+            return inUse
+                ? item.ExecuteUpdateAsync(update => update.SetProperty(entry => entry.RetiredAt, removedAt), cancellationToken)
+                : item.ExecuteDeleteAsync(cancellationToken);
+        }
     }
 
     // Single adds, batch adds and deletes serialize on the same catalog rows.
@@ -56,9 +67,9 @@ public sealed class ReviewCardStore(ApplicationDbContext dbContext) : IReviewCar
         // Only use literal table names. The ID array is passed as a SQL parameter.
         FormattableString query = cardType switch
         {
-            CardType.Vocab => $"SELECT id AS \"Value\" FROM vocabs WHERE id = ANY({ids}) ORDER BY id FOR UPDATE",
-            CardType.Kanji => $"SELECT id AS \"Value\" FROM kanjis WHERE id = ANY({ids}) ORDER BY id FOR UPDATE",
-            CardType.Grammar => $"SELECT id AS \"Value\" FROM grammar_points WHERE id = ANY({ids}) ORDER BY id FOR UPDATE",
+            CardType.Vocab => $"SELECT id AS \"Value\" FROM vocabs WHERE id = ANY({ids}) AND retired_at IS NULL ORDER BY id FOR UPDATE",
+            CardType.Kanji => $"SELECT id AS \"Value\" FROM kanjis WHERE id = ANY({ids}) AND retired_at IS NULL ORDER BY id FOR UPDATE",
+            CardType.Grammar => $"SELECT id AS \"Value\" FROM grammar_points WHERE id = ANY({ids}) AND retired_at IS NULL ORDER BY id FOR UPDATE",
             _ => throw new ArgumentOutOfRangeException(nameof(cardType))
         };
         return dbContext.Database.SqlQuery<Guid>(query).ToListAsync(cancellationToken);

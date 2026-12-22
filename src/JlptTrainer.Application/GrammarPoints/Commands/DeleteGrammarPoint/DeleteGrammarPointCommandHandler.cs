@@ -6,11 +6,11 @@ using MediatR;
 
 namespace JlptTrainer.Application.GrammarPoints.Commands.DeleteGrammarPoint
 {
-    public sealed class DeleteGrammarPointCommandHandler(IReviewCardStore store) : IRequestHandler<DeleteGrammarPointCommand>
+    public sealed class DeleteGrammarPointCommandHandler(IReviewCardStore store, TimeProvider clock) : IRequestHandler<DeleteGrammarPointCommand>
     {
         public async Task Handle(DeleteGrammarPointCommand request, CancellationToken cancellationToken)
         {
-            if (!await store.DeleteContentAsync(CardType.Grammar, request.Id, cancellationToken))
+            if (!await store.RemoveContentAsync(CardType.Grammar, request.Id, clock.GetUtcNow(), cancellationToken))
             {
                 throw new NotFoundException(nameof(GrammarPoint), request.Id);
             }

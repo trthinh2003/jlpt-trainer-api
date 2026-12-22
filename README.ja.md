@@ -80,7 +80,7 @@ API は Gmail の SMTP サーバーにポート 587 の STARTTLS で接続しま
 
 ## 教材の管理
 
-API の起動前に `./scripts/update-database.ps1` を実行し、`AddUserRole` を適用します。既存のアカウントと新規登録アカウントには、既定で学習者の権限が割り当てられます。ログインしたユーザーは教材を閲覧し、自分の復習カードを管理できます。教材管理者は、共有の語彙・漢字・文法の追加、インポート、削除を行えます。`GET /api/auth/me` は教材管理者には `{ "canManageCatalog": true }`、学習者には `false` を返します。
+API の起動前に `./scripts/update-database.ps1` を実行し、`AddUserRole` を適用します。既存のアカウントと新規登録アカウントには、既定で学習者の権限が割り当てられます。ログインしたユーザーは教材を閲覧し、自分の復習カードを管理できます。教材管理者は、共有の語彙・漢字・文法の追加、インポート、削除を行えます。復習中の学習者がいる教材を削除すると教材一覧からは外れますが、学習者のカードは残ります。`GET /api/auth/me` は教材管理者には `{ "canManageCatalog": true }`、学習者には `false` を返します。
 
 `GET /api/vocabs` では、最大100文字の `search` を指定して、表記や読みを部分一致で検索できます。`level`、`pageNumber`、`pageSize` も併用できます。教材管理者は `PUT /api/vocabs/{id}/content` で `meaning`、`exampleSentence`、`exampleSentenceMeaning` を更新できます。例文や訳文を消すには `null` を送ります。更新に成功すると `204` が返り、語彙の ID と既存の復習カードは保持されます。
 

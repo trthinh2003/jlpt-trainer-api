@@ -135,7 +135,7 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
     private static async Task<Guid> CreateVocabAsync(HttpClient manager)
     {
         var response = await manager.PostAsJsonAsync("/api/vocabs",
-            new CreateVocabCommand("話す", "はなす", "nói", null, null, JlptLevel.N5));
+            new CreateVocabCommand($"話す{Guid.NewGuid():N}", "はなす", "nói", null, null, JlptLevel.N5));
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Guid>();
     }

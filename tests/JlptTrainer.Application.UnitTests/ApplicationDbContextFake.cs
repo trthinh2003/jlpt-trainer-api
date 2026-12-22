@@ -22,7 +22,6 @@ namespace JlptTrainer.Application.UnitTests
         public DbSet<GrammarPoint> GrammarPoints => Set<GrammarPoint>();
         public DbSet<ReviewCard> ReviewCards => Set<ReviewCard>();
         public DbSet<ReviewEvent> ReviewEvents => Set<ReviewEvent>();
-        public DbSet<StudySession> StudySessions => Set<StudySession>();
         public DbSet<MockTest> MockTests => Set<MockTest>();
         public DbSet<MockTestAttempt> MockTestAttempts => Set<MockTestAttempt>();
 

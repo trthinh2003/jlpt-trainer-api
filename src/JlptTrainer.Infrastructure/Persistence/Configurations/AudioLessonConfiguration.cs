@@ -26,6 +26,7 @@ public sealed class AudioLessonWordConfiguration : IEntityTypeConfiguration<Audi
     {
         builder.ToTable("audio_lesson_words");
         builder.HasKey(word => new { word.AudioLessonId, word.VocabId });
+        builder.HasQueryFilter(word => word.Vocab.RetiredAt == null);
         builder.HasOne(word => word.Vocab).WithMany().HasForeignKey(word => word.VocabId)
             .HasConstraintName(VocabForeignKeyName);
     }

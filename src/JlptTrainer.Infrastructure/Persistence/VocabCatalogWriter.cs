@@ -31,7 +31,7 @@ public sealed class VocabCatalogWriter(ApplicationDbContext dbContext) : IVocabC
                         {examples}::text[], {exampleMeanings}::text[], {levels}::integer[], {createdAt}::timestamptz[])
                 AS entry(id, word, reading, meaning, example_sentence, example_sentence_meaning, level, created_at)
             ORDER BY entry.word, entry.reading
-            ON CONFLICT (word, reading) DO NOTHING
+            ON CONFLICT (word, reading) WHERE retired_at IS NULL DO NOTHING
             """, cancellationToken);
     }
 }

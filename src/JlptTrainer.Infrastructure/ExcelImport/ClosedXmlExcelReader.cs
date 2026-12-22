@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Xml;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
@@ -8,6 +9,9 @@ namespace JlptTrainer.Infrastructure.ExcelImport;
 
 public class ClosedXmlExcelReader : IExcelReader
 {
+    public const int MaxRows = 5000;
+    public const long MaxExpandedBytes = 50 * 1024 * 1024;
+
     public IReadOnlyList<ExcelSheetRow> ReadSheet(Stream fileStream, int sheetIndex = 0, int headerRowIndex = 1)
     {
         try
@@ -17,6 +21,12 @@ public class ClosedXmlExcelReader : IExcelReader
             using var buffer = new MemoryStream();
             fileStream.CopyTo(buffer);
             buffer.Position = 0;
+            using (var package = new ZipArchive(buffer, ZipArchiveMode.Read, leaveOpen: true))
+            {
+                if (package.Entries.Sum(entry => entry.Length) > MaxExpandedBytes)
+                    throw new ExcelWorkbookException("Nội dung file Excel quá lớn sau khi giải nén. Hãy bỏ ảnh, định dạng thừa hoặc chia thành nhiều file.");
+            }
+            buffer.Position = 0;
             using (var document = SpreadsheetDocument.Open(buffer, false))
             {
                 if (document.WorkbookPart?.Workbook is null)
@@ -24,6 +34,8 @@ public class ClosedXmlExcelReader : IExcelReader
             }
             buffer.Position = 0;
             using var workbook = new XLWorkbook(buffer);
+            using var scratch = new XLWorkbook();
+            var formatter = scratch.AddWorksheet().Cell(1, 1);
             if (sheetIndex >= workbook.Worksheets.Count) return [];
             var sheet = workbook.Worksheet(sheetIndex + 1);
             if (!sheet.CellsUsed(XLCellsUsedOptions.Contents).Any()) return [];
@@ -32,7 +44,7 @@ public class ClosedXmlExcelReader : IExcelReader
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var cell in sheet.Row(headerRowIndex).CellsUsed(XLCellsUsedOptions.Contents))
             {
-                var name = GetText(cell).Trim();
+                var name = GetText(cell, formatter).Trim();
                 if (name.Length == 0) continue;
                 if (!names.Add(name)) throw new ExcelWorkbookException($"Tên cột \"{name}\" xuất hiện nhiều lần.");
                 headers.Add(cell.Address.ColumnNumber, name);
@@ -46,11 +58,14 @@ public class ClosedXmlExcelReader : IExcelReader
                 var empty = true;
                 foreach (var (column, name) in headers)
                 {
-                    var value = GetText(row.Cell(column));
+                    var value = GetText(row.Cell(column), formatter);
                     values[name] = value.Length == 0 ? null : value;
                     if (!string.IsNullOrWhiteSpace(value)) empty = false;
                 }
-                if (!empty) rows.Add(new ExcelSheetRow(row.RowNumber(), values));
+                if (empty) continue;
+                if (rows.Count == MaxRows)
+                    throw new ExcelWorkbookException($"File có quá {MaxRows} dòng dữ liệu. Hãy chia thành nhiều file.");
+                rows.Add(new ExcelSheetRow(row.RowNumber(), values));
             }
             return rows;
         }
@@ -60,14 +75,12 @@ public class ClosedXmlExcelReader : IExcelReader
         }
     }
 
-    private static string GetText(IXLCell cell)
+    private static string GetText(IXLCell cell, IXLCell formatter)
     {
         if (!cell.HasFormula) return cell.GetFormattedString();
         // Format the saved value in a separate workbook, without recalculating the formula.
-        using var scratch = new XLWorkbook();
-        var copy = scratch.AddWorksheet().Cell(1, 1);
-        copy.Value = cell.CachedValue;
-        copy.Style.NumberFormat = cell.Style.NumberFormat;
-        return copy.GetFormattedString();
+        formatter.Value = cell.CachedValue;
+        formatter.Style.NumberFormat = cell.Style.NumberFormat;
+        return formatter.GetFormattedString();
     }
 }

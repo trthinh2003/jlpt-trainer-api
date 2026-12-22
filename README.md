@@ -88,7 +88,7 @@ Run `./scripts/update-database.ps1` to apply `AddUserRole` before starting the A
 
 Grammar entries are duplicates when their pattern, meaning, and JLPT level all match. Creating or updating a duplicate returns `409`. Preview and import count duplicates in `skippedDuplicateCount`. Resolve any existing duplicate rows before applying the `EnforceUniqueGrammarKeys` migration.
 
-In Vue, open **Import Excel**, select a workbook, and preview it before confirming. For vocabulary, kanji, and grammar, catalog managers can send the same multipart `file` to `POST /api/{catalog}/import/preview` to get `totalRows`, `readyCount`, `skippedDuplicateCount`, and `errors` with Excel row numbers. The preview leaves the catalog unchanged. `POST /api/{catalog}/import` checks the workbook against the current catalog, writes valid new rows, and reports the actual `successCount`.
+In Vue, open **Import Excel**, select a workbook, and preview it before confirming. For vocabulary, kanji, and grammar, catalog managers can send the same multipart `file` to `POST /api/{catalog}/import/preview` to get `totalRows`, `readyCount`, `skippedDuplicateCount`, and `errors` with Excel row numbers. The preview leaves the catalog unchanged. A workbook can contain up to 5,000 data rows and 50 MB of uncompressed content. `POST /api/{catalog}/import` checks the workbook against the current catalog, writes valid new rows, and reports the actual `successCount`.
 
 Apply `EnforceUniqueVocabKeys` with `./scripts/update-database.ps1` before using vocabulary creation and import. Review any existing duplicate word and reading pairs and their review card and quiz links before applying the migration. Creating a duplicate returns `409`. Excel import counts duplicate rows as skipped.
 
@@ -119,6 +119,10 @@ Apply `AddAudioLessons` and grant the API object read, write, and delete permiss
 To check timing before publishing, managers select a local audio file, enter LRC and click **Xem trước lời** in Vue. They can select Japanese text in a lyric line and use **Gắn vào lời** to link it to a selected catalog word. `POST /api/audio-lessons/preview-lyrics` accepts JSON with `lyrics` and optional `vocabIds`. Both preview and playback return sorted cues with plain `text`, `startMs` and nullable `links`. Each link carries `start` and `length` in UTF-16 code units plus the catalog `word` with its reading and meaning. Preview plays local files. A concurrent vocabulary deletion during publish returns `409` so the manager can choose the words again.
 
 Managers publish a lesson through multipart `POST /api/audio-lessons` with `title`, `level`, `audio` (MP3 or WAV up to 25 MB), `cover` (JPEG, PNG or WebP up to 5 MB and 2048 × 2048 px), `lyrics` (timed LRC text), and repeated `vocabIds` fields for 1–20 catalog words. They unpublish it with `DELETE /api/audio-lessons/{id}`. Signed-in learners can list lessons and request their playback or vocabulary via the `playback` and `words` endpoints.
+
+## Health checks
+
+`GET /api/health/live` reports whether the process is running. `GET /api/health/ready` also checks PostgreSQL and returns `503` when it is unavailable. Neither requires a token.
 
 ## Tests
 

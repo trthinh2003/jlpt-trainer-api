@@ -88,7 +88,7 @@ API の起動前に `./scripts/update-database.ps1` を実行し、`AddUserRole`
 
 文型・意味・JLPT レベルがすべて一致する文法項目は重複として扱います。作成や更新で重複が発生すると `409` が返ります。プレビューとインポートでは重複行を `skippedDuplicateCount` に含めます。`EnforceUniqueGrammarKeys` マイグレーションを適用する前に、既存の重複を解消してください。
 
-Vue では Excel ファイルを選び、プレビューで結果を確認してからインポートを確定します。語彙・漢字・文法の教材管理者は、`POST /api/{catalog}/import/preview` に multipart の `file` を送信できます。レスポンスには `totalRows`、`readyCount`、`skippedDuplicateCount`、Excel の行番号付きの `errors` が含まれます。プレビューでは教材を保存しません。`POST /api/{catalog}/import` は最新の教材データを使ってファイルを再検証し、有効な新規行を保存して、実際の保存件数を `successCount` で返します。
+Vue では Excel ファイルを選び、プレビューで結果を確認してからインポートを確定します。語彙・漢字・文法の教材管理者は、`POST /api/{catalog}/import/preview` に multipart の `file` を送信できます。レスポンスには `totalRows`、`readyCount`、`skippedDuplicateCount`、Excel の行番号付きの `errors` が含まれます。プレビューでは教材を保存しません。1 ファイルの上限は、データ 5,000 行、展開後 50 MB です。`POST /api/{catalog}/import` は最新の教材データを使ってファイルを再検証し、有効な新規行を保存して、実際の保存件数を `successCount` で返します。
 
 語彙の追加やインポートを使う前に `./scripts/update-database.ps1` で `EnforceUniqueVocabKeys` を適用してください。表記と読みが重複する既存語彙がある場合は、関連する復習カードやクイズの参照を含めて確認してから適用します。重複する語彙の追加は `409` を返し、Excel インポートでは該当行をスキップ件数に含めます。
 
@@ -117,6 +117,10 @@ UPDATE users SET role = 1 WHERE email = lower('manager@example.com');
 `AddAudioLessons` を適用し、API に `media/audio-lessons/*` の読み取り・書き込み・削除権限を付与します。管理者は音声（MP3 または WAV、最大 25 MB）、画像（JPEG、PNG、WebP、最大 5 MB と 2048 × 2048 px）、タイムスタンプ付き LRC と語彙 1〜20 件を登録します。学習者は再生に合わせて歌詞を読み、再生後に語彙を復習リストへ追加できます。
 
 公開前に音声ファイルを選び、LRC を入力して **Xem trước lời** を押すと同期を確認できます。日本語の歌詞を範囲選択して **Gắn vào lời** を押すと、選択済みの語彙を関連付けられます。`POST /api/audio-lessons/preview-lyrics` は JSON の `lyrics` と任意の `vocabIds` を受け取ります。プレビューと公開済みレッスンの再生データには `startMs`、`text`、語彙リンクがある場合は `links` が含まれます。公開中に語彙が同時に削除された場合、API は `409` を返します。
+
+## ヘルスチェック
+
+`GET /api/health/live` はプロセスの稼働を確認します。`GET /api/health/ready` は PostgreSQL への接続も確認し、接続できない場合は `503` を返します。どちらもトークンは不要です。
 
 ## テスト
 

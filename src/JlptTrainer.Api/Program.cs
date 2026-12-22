@@ -7,6 +7,7 @@ using JlptTrainer.Application.Battles.Duels;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.HttpOverrides;
 using JlptTrainer.Api.Auth;
+using JlptTrainer.Api.Health;
 using JlptTrainer.Api.Middleware;
 using JlptTrainer.Application;
 using JlptTrainer.Infrastructure;
@@ -100,6 +101,9 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("postgresql", tags: ["ready"], timeout: TimeSpan.FromSeconds(5));
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AngularClient", policy =>
@@ -140,6 +144,8 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHealthChecks("/api/health/live", new() { Predicate = _ => false });
+app.MapHealthChecks("/api/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 app.MapHub<DuelHub>("/api/duels/live", options =>
 {
     options.Transports = HttpTransportType.LongPolling;

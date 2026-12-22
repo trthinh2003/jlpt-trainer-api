@@ -88,7 +88,7 @@ Chạy `./scripts/update-database.ps1` để áp `AddUserRole` trước khi kh�
 
 Ngữ pháp trùng khi mẫu câu, nghĩa và cấp JLPT giống nhau. Tạo hoặc sửa thành mục trùng trả `409`. Preview và import tính mục trùng vào `skippedDuplicateCount`. Migration `EnforceUniqueGrammarKeys` yêu cầu xử lý dữ liệu trùng đã có trước khi áp dụng.
 
-Trong Vue, mở **Nhập Excel**, chọn file rồi bấm **Xem trước** trước khi xác nhận. Với Từ vựng, Kanji và Ngữ pháp, quản lý kho gửi multipart `file` đến `POST /api/{catalog}/import/preview` để nhận `totalRows`, `readyCount`, `skippedDuplicateCount` và `errors` kèm số dòng Excel. Xem trước giữ nguyên dữ liệu trong kho. `POST /api/{catalog}/import` kiểm tra lại file theo dữ liệu hiện tại, ghi các dòng mới hợp lệ và trả số dòng đã ghi qua `successCount`.
+Trong Vue, mở **Nhập Excel**, chọn file rồi bấm **Xem trước** trước khi xác nhận. Với Từ vựng, Kanji và Ngữ pháp, quản lý kho gửi multipart `file` đến `POST /api/{catalog}/import/preview` để nhận `totalRows`, `readyCount`, `skippedDuplicateCount` và `errors` kèm số dòng Excel. Xem trước giữ nguyên dữ liệu trong kho. Mỗi file chứa tối đa 5.000 dòng dữ liệu và 50 MB nội dung sau khi giải nén. `POST /api/{catalog}/import` kiểm tra lại file theo dữ liệu hiện tại, ghi các dòng mới hợp lệ và trả số dòng đã ghi qua `successCount`.
 
 Chạy `./scripts/update-database.ps1` để áp `EnforceUniqueVocabKeys` trước khi dùng chức năng thêm và nhập từ vựng. Kiểm tra các cặp từ và cách đọc đang trùng cùng liên kết thẻ ôn và bài luyện trước khi áp migration. Tạo tay gặp cặp đã có trả `409`. Import Excel tính các dòng trùng vào số dòng bỏ qua.
 
@@ -119,6 +119,10 @@ Quản lý kho đăng video MP4 kèm tiêu đề, mô tả và cấp JLPT qua `P
 Quản lý chọn file audio, nhập LRC rồi bấm **Xem trước lời** trong Vue để kiểm tra mốc trước khi đăng. Bôi đen chữ trong dòng Nhật và dùng **Gắn vào lời** để liên kết với mục từ đã chọn. `POST /api/audio-lessons/preview-lyrics` nhận JSON chứa `lyrics` và `vocabIds` tùy chọn. Bản xem trước và bài đã đăng trả `startMs`, `text` và `links` nếu có. Mỗi liên kết chứa vị trí và độ dài theo UTF-16, cùng từ, cách đọc và nghĩa. Khi từ bị xóa đồng thời với xuất bản, API trả `409` để quản lý chọn lại.
 
 Quản lý dùng `POST /api/audio-lessons` với multipart `title`, `level`, `audio` (MP3 hoặc WAV tối đa 25 MB), `cover` (JPEG, PNG hoặc WebP tối đa 5 MB và 2048 × 2048 px), `lyrics` (lời LRC có mốc thời gian) và các trường `vocabIds` lặp lại cho 1–20 từ. `DELETE /api/audio-lessons/{id}` gỡ bài nghe. Người học dùng `GET /api/audio-lessons`, `GET /api/audio-lessons/{id}/playback` và `GET /api/audio-lessons/{id}/words`.
+
+## Kiểm tra hoạt động
+
+`GET /api/health/live` cho biết tiến trình đang chạy. `GET /api/health/ready` kiểm tra thêm PostgreSQL và trả `503` khi không kết nối được. Cả hai không cần token.
 
 ## Kiểm thử
 

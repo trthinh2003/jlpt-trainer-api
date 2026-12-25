@@ -5,8 +5,11 @@ using QuestPDF.Infrastructure;
 
 namespace JlptTrainer.Infrastructure.PdfExport
 {
-    public class QuestPdfMockTestResultGenerator : IMockTestPdfGenerator
+    public class QuestPdfMockTestResultGenerator(TimeProvider timeProvider) : IMockTestPdfGenerator
     {
+        // Lato đi kèm QuestPDF không có chữ Nhật. Hai font sau lần lượt có trên Ubuntu (fonts-noto-cjk) và Windows.
+        private static readonly string[] FontFamilies = ["Lato", "Noto Sans CJK JP", "Yu Gothic"];
+
         public byte[] Generate(MockTestPdfData data)
         {
             var document = Document.Create(container =>
@@ -15,7 +18,7 @@ namespace JlptTrainer.Infrastructure.PdfExport
                 {
                     page.Size(PageSizes.A4);
                     page.Margin(2, Unit.Centimetre);
-                    page.DefaultTextStyle(x => x.FontSize(12));
+                    page.DefaultTextStyle(x => x.FontFamily(FontFamilies).FontSize(12));
 
                     page.Header()
                         .Text("Kết quả bài thi thử JLPT")
@@ -30,7 +33,7 @@ namespace JlptTrainer.Infrastructure.PdfExport
                             column.Item().Text($"Người thi: {data.UserDisplayName}");
                             column.Item().Text($"Cấp độ: {data.Level}");
                             column.Item().Text(
-                                $"Thời gian làm bài: {data.TakenAt:dd/MM/yyyy HH:mm}");
+                                $"Thời gian làm bài: {FormatVietnamTime(data.TakenAt)}");
                             column.Item().Text($"Thời lượng: {FormatDuration(data.Duration)}");
 
                             column.Item().PaddingTop(15).LineHorizontal(1).LineColor(Colors.Grey.Lighten1);
@@ -64,13 +67,16 @@ namespace JlptTrainer.Infrastructure.PdfExport
                         .Text(text =>
                         {
                             text.Span("JlptTrainer - Tự tạo lúc ");
-                            text.Span($"{DateTimeOffset.UtcNow:dd/MM/yyyy HH:mm} UTC");
+                            text.Span(FormatVietnamTime(timeProvider.GetUtcNow()));
                         });
                 });
             });
 
             return document.GeneratePdf();
         }
+
+        private static string FormatVietnamTime(DateTimeOffset time) =>
+            $"{time.ToOffset(TimeSpan.FromHours(7)):dd/MM/yyyy HH:mm} (giờ Việt Nam)";
 
         private static string FormatDuration(TimeSpan duration) =>
             duration.TotalHours >= 1

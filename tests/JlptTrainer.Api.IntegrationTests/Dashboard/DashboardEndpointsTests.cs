@@ -19,9 +19,10 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
     : IClassFixture<ClockWebApplicationFactory>
 {
     [Fact]
-    public async Task Dashboard_GroupsReviewsByUtcDayAndKeepsHistoryAfterCardDeletion()
+    public async Task Dashboard_GroupsReviewsByVietnamDayAndKeepsHistoryAfterCardDeletion()
     {
-        var lastDay = new DateTimeOffset(2026, 11, 18, 23, 59, 59, TimeSpan.Zero).AddTicks(7);
+        // 17:00 UTC là 0:00 giờ Việt Nam.
+        var lastDay = new DateTimeOffset(2026, 11, 18, 16, 59, 59, TimeSpan.Zero).AddTicks(7);
         factory.Clock.Now = lastDay;
         using var learner = factory.CreateClient();
         using var manager = factory.CreateClient();
@@ -34,8 +35,10 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
         var firstRequest = Guid.NewGuid();
         var first = await GradeAsync(learner, cardId, firstRequest);
 
-        factory.Clock.Now = new DateTimeOffset(2026, 11, 19, 0, 0, 0, TimeSpan.Zero);
+        factory.Clock.Now = new DateTimeOffset(2026, 11, 18, 17, 0, 0, TimeSpan.Zero);
         await GradeAsync(learner, cardId, Guid.NewGuid());
+        // 23:30 UTC là 6:30 sáng, vẫn thuộc ngày 19 ở Việt Nam.
+        factory.Clock.Now = new DateTimeOffset(2026, 11, 18, 23, 30, 0, TimeSpan.Zero);
         await GradeAsync(learner, cardId, Guid.NewGuid());
         Assert.Equal(first, await GradeAsync(learner, cardId, firstRequest));
 

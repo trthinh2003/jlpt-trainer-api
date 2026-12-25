@@ -1,4 +1,5 @@
-﻿using JlptTrainer.Application.Common.Interfaces;
+﻿using JlptTrainer.Application.Common.Helpers;
+using JlptTrainer.Application.Common.Interfaces;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -76,7 +77,7 @@ namespace JlptTrainer.Infrastructure.PdfExport
         }
 
         private static string FormatVietnamTime(DateTimeOffset time) =>
-            $"{time.ToOffset(TimeSpan.FromHours(7)):dd/MM/yyyy HH:mm} (giờ Việt Nam)";
+            $"{VietnamTime.From(time):dd/MM/yyyy HH:mm} (giờ Việt Nam)";
 
         private static string FormatDuration(TimeSpan duration) =>
             duration.TotalHours >= 1

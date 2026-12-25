@@ -1,4 +1,5 @@
-﻿using JlptTrainer.Application.Common.Interfaces;
+﻿using JlptTrainer.Application.Common.Helpers;
+using JlptTrainer.Application.Common.Interfaces;
 using MediatR;
 
 namespace JlptTrainer.Application.Dashboard.Queries.GetStudyHeatmap
@@ -11,7 +12,7 @@ namespace JlptTrainer.Application.Dashboard.Queries.GetStudyHeatmap
     {
         public Task<List<HeatmapEntryDto>> Handle(GetStudyHeatmapQuery request, CancellationToken cancellationToken)
         {
-            var today = new DateTimeOffset(timeProvider.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+            var today = VietnamTime.StartOfDay(timeProvider.GetUtcNow());
             return dashboard.GetHeatmapAsync(currentUser.UserId, today.AddDays(1 - request.Days), today.AddDays(1), cancellationToken);
         }
     }

@@ -11,7 +11,7 @@ internal sealed class DashboardReadService(DapperContext dapperContext) : IDashb
     private const string HeatmapSql = """
         SELECT CAST(study_date AS timestamp) AS StudyDate, review_count AS ReviewCount
         FROM get_study_heatmap(@UserId, @FromUtc)
-        WHERE study_date < CAST(@UntilUtc AT TIME ZONE 'UTC' AS date)
+        WHERE study_date < CAST(@UntilUtc AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date)
         ORDER BY study_date;
         """;
 

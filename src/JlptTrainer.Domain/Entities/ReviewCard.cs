@@ -43,6 +43,21 @@ namespace JlptTrainer.Domain.Entities
             Version++;
         }
 
+        /// Trả lịch về trước lượt ôn này. Chỉ được khi thẻ chưa thay đổi kể từ lượt đó.
+        public bool TryUndo(ReviewEvent review, DateTimeOffset undoneAt)
+        {
+            if (review.ReviewCardId != Id || review.CardVersion != Version || review.PreviousSchedule is not { } previous)
+            {
+                return false;
+            }
+
+            SetSchedule(previous);
+            LastReviewedAt = review.PreviousReviewedAt;
+            Version++;
+            review.MarkUndone(undoneAt);
+            return true;
+        }
+
         private void SetSchedule(SrsResult result)
         {
             EaseFactor = result.EaseFactor;

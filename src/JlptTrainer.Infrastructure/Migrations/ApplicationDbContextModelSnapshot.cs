@@ -499,6 +499,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int?>("CardVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("card_version");
+
                     b.Property<int?>("Grade")
                         .HasColumnType("integer")
                         .HasColumnName("grade");
@@ -511,6 +515,26 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_review_date");
 
+                    b.Property<double?>("PreviousEaseFactor")
+                        .HasColumnType("double precision")
+                        .HasColumnName("previous_ease_factor");
+
+                    b.Property<int?>("PreviousIntervalDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("previous_interval_days");
+
+                    b.Property<DateTimeOffset?>("PreviousNextReviewDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("previous_next_review_date");
+
+                    b.Property<int?>("PreviousRepetitions")
+                        .HasColumnType("integer")
+                        .HasColumnName("previous_repetitions");
+
+                    b.Property<DateTimeOffset?>("PreviousReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("previous_reviewed_at");
+
                     b.Property<Guid?>("RequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
@@ -522,6 +546,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("ReviewedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("reviewed_at");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")

@@ -41,8 +41,8 @@ namespace JlptTrainer.Application.ReviewCards.Commands.SubmitReview
                 grade: request.Grade,
                 reviewedAt: reviewedAt);
 
+            dbContext.ReviewEvents.Add(new ReviewEvent(card, result, request.Grade, reviewedAt, request.RequestId));
             card.ApplyReview(result, reviewedAt);
-            dbContext.ReviewEvents.Add(new ReviewEvent(card, request.Grade, reviewedAt, request.RequestId));
 
             try
             {
@@ -76,6 +76,11 @@ namespace JlptTrainer.Application.ReviewCards.Commands.SubmitReview
             if (review.ReviewCardId != request.ReviewCardId || review.Grade != request.Grade)
             {
                 throw new ConflictException("Mã yêu cầu đã được dùng cho một lượt ôn khác.");
+            }
+
+            if (review.UndoneAt is not null)
+            {
+                throw new ConflictException("Lượt chấm này đã được hoàn tác.");
             }
 
             return new SubmitReviewResult(review.ReviewCardId, review.IntervalDays, review.NextReviewDate);

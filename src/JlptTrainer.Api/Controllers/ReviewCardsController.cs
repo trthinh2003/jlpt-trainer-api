@@ -3,6 +3,7 @@ using JlptTrainer.Application.ReviewCards;
 using JlptTrainer.Application.ReviewCards.Commands.AddReviewCardsBatch;
 using JlptTrainer.Application.ReviewCards.Commands.RemoveStudyCard;
 using JlptTrainer.Application.ReviewCards.Commands.SubmitReview;
+using JlptTrainer.Application.ReviewCards.Commands.UndoReview;
 using JlptTrainer.Application.ReviewCards.Queries.GetDueCards;
 using JlptTrainer.Application.ReviewCards.Queries.ListStudyCards;
 using JlptTrainer.Domain.Enums;
@@ -68,6 +69,14 @@ namespace JlptTrainer.Api.Controllers
             var result = await mediator.Send(new SubmitReviewCommand(id, request.Grade, request.RequestId), cancellationToken);
 
             return Ok(result);
+        }
+
+        // hoàn tác lượt chấm gần nhất của thẻ, requestId là mã đã gửi khi chấm
+        [HttpDelete("{id:guid}/review/{requestId:guid}")]
+        public async Task<IActionResult> UndoReview(Guid id, Guid requestId, CancellationToken cancellationToken)
+        {
+            await mediator.Send(new UndoReviewCommand(id, requestId), cancellationToken);
+            return NoContent();
         }
     }
 

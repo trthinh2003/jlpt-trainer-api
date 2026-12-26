@@ -15,16 +15,28 @@ internal static class ExternalLogins
         CreatedAt = timeProvider.GetUtcNow()
     };
 
+    public static async Task<bool> IsLinkedAsync(
+        IApplicationDbContext dbContext, ExternalIdentity identity, Guid userId, CancellationToken cancellationToken)
+    {
+        var taken = await dbContext.ExternalLogins.AsNoTracking()
+            .Where(login => login.Provider == identity.Provider && (login.UserId == userId || login.Subject == identity.Subject))
+            .ToListAsync(cancellationToken);
+        if (taken.Find(login => login.UserId == userId) is { } own)
+        {
+            return own.Subject == identity.Subject
+                ? true
+                : throw new ConflictException($"Tài khoản này đã gắn với một tài khoản {identity.Provider} khác.");
+        }
+
+        return taken.Count == 0
+            ? false
+            : throw new ConflictException($"Tài khoản {identity.Provider} này đã gắn với một tài khoản JLPT Trainer khác.");
+    }
+
     public static async Task LinkAsync(IApplicationDbContext dbContext, ExternalIdentity identity, Guid userId,
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
-        var linked = await dbContext.ExternalLogins.AsNoTracking()
-            .SingleOrDefaultAsync(login => login.UserId == userId && login.Provider == identity.Provider, cancellationToken);
-        if (linked is not null)
-        {
-            if (linked.Subject == identity.Subject) return;
-            throw new ConflictException($"Tài khoản này đã gắn với một tài khoản {identity.Provider} khác.");
-        }
+        if (await IsLinkedAsync(dbContext, identity, userId, cancellationToken)) return;
 
         dbContext.ExternalLogins.Add(Create(identity, userId, timeProvider));
         try

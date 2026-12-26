@@ -96,7 +96,7 @@ API は Gmail の SMTP サーバーにポート 587 の STARTTLS で接続しま
 
 3. `./scripts/update-database.ps1` で `AddExternalLogins` を適用し、API を再起動します。設定済みのプロバイダーのボタンがログイン画面に表示されます。
 
-`GET /api/auth/external` はプロバイダーの一覧を返します。Vue は PKCE 付きの認可コードフローを開始し、`code` と `codeVerifier` を `POST /api/auth/external/{provider}` に送ります。応答は `session`、またはそのメールアドレスにパスワード付きのアカウントがある場合は 10 分間有効な `ticket` を含む `link` です。`POST /api/auth/external/link` は `ticket` とアカウントの `password` を受け取ります。プロバイダーが確認済みのメールアドレスだけを受け付けます。`GET /api/auth/sign-in-methods` と `DELETE /api/auth/external/{provider}` で連携を確認・解除できます。
+`GET /api/auth/external` はプロバイダーの一覧を返します。Vue は PKCE 付きの認可コードフローを開始し、`code` と `codeVerifier` を `POST /api/auth/external/{provider}` に送ります。応答は `session`、またはそのメールアドレスにパスワード付きのアカウントがある場合は 10 分間有効な `ticket` を含む `link` です。`POST /api/auth/external/link` は `ticket` とアカウントの `password` を受け取ります。ログイン中の学習者は `POST /api/auth/external/{provider}/connect` で、別のメールアドレスのプロバイダーも連携できます。応答の形式は同じです。プロバイダーが確認済みのメールアドレスだけを受け付けます。`GET /api/auth/sign-in-methods` と `DELETE /api/auth/external/{provider}` で連携を確認・解除できます。
 
 ## 復習リマインダーメール
 

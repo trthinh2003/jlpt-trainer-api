@@ -12,13 +12,13 @@ internal sealed class ExternalLinkTickets(IDataProtectionProvider protection) : 
     private readonly ITimeLimitedDataProtector _protector =
         protection.CreateProtector("JlptTrainer.ExternalLinkTicket").ToTimeLimitedDataProtector();
 
-    public string Issue(ExternalIdentity identity) => _protector.Protect(JsonSerializer.Serialize(identity), Lifetime);
+    public string Issue(ExternalLinkTicket ticket) => _protector.Protect(JsonSerializer.Serialize(ticket), Lifetime);
 
-    public ExternalIdentity? Read(string ticket)
+    public ExternalLinkTicket? Read(string ticket)
     {
         try
         {
-            return JsonSerializer.Deserialize<ExternalIdentity>(_protector.Unprotect(ticket));
+            return JsonSerializer.Deserialize<ExternalLinkTicket>(_protector.Unprotect(ticket));
         }
         catch (Exception error) when (error is CryptographicException or FormatException or JsonException)
         {

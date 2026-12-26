@@ -96,7 +96,7 @@ Cả hai tắt cho đến khi có thông tin cấu hình, và dùng độc lập
 
 3. Chạy `.\scripts\update-database.ps1` để áp `AddExternalLogins`, rồi khởi động lại API. Trang đăng nhập hiện một nút cho mỗi nhà cung cấp đã cấu hình.
 
-`GET /api/auth/external` liệt kê nhà cung cấp. Vue chạy authorization code flow kèm PKCE và gửi `code`, `codeVerifier` tới `POST /api/auth/external/{provider}`. Phản hồi có `session`, hoặc có `link` với `ticket` hạn 10 phút khi email thuộc một tài khoản có mật khẩu. `POST /api/auth/external/link` nhận `ticket` và `password` của tài khoản đó. API chỉ nhận email đã được nhà cung cấp xác minh. `GET /api/auth/sign-in-methods` và `DELETE /api/auth/external/{provider}` dùng để xem và gỡ.
+`GET /api/auth/external` liệt kê nhà cung cấp. Vue chạy authorization code flow kèm PKCE và gửi `code`, `codeVerifier` tới `POST /api/auth/external/{provider}`. Phản hồi có `session`, hoặc có `link` với `ticket` hạn 10 phút khi email thuộc một tài khoản có mật khẩu. `POST /api/auth/external/link` nhận `ticket` và `password` của tài khoản đó. Khi đang đăng nhập, người học gắn thêm nhà cung cấp, kể cả khác email, qua `POST /api/auth/external/{provider}/connect` với phản hồi cùng dạng. API chỉ nhận email đã được nhà cung cấp xác minh. `GET /api/auth/sign-in-methods` và `DELETE /api/auth/external/{provider}` dùng để xem và gỡ.
 
 ## Nhắc ôn qua email
 

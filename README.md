@@ -96,7 +96,7 @@ Both are off until you add credentials, and each works without the other.
 
 3. Run `./scripts/update-database.ps1` to apply `AddExternalLogins`, then restart the API. The sign-in page shows a button for each configured provider.
 
-`GET /api/auth/external` lists the providers. The Vue app starts the authorization code flow with PKCE and sends the result to `POST /api/auth/external/{provider}` with `code` and `codeVerifier`. The response holds a `session`, or a `link` with a ten-minute `ticket` when the email belongs to an account with a password. `POST /api/auth/external/link` accepts that `ticket` and the account's `password`. Only email addresses verified by the provider are accepted. `GET /api/auth/sign-in-methods` and `DELETE /api/auth/external/{provider}` manage linked providers.
+`GET /api/auth/external` lists the providers. The Vue app starts the authorization code flow with PKCE and sends the result to `POST /api/auth/external/{provider}` with `code` and `codeVerifier`. The response holds a `session`, or a `link` with a ten-minute `ticket` when the email belongs to an account with a password. `POST /api/auth/external/link` accepts that `ticket` and the account's `password`. A signed-in learner can add a provider with a different email through `POST /api/auth/external/{provider}/connect`, which answers the same way. Only email addresses verified by the provider are accepted. `GET /api/auth/sign-in-methods` and `DELETE /api/auth/external/{provider}` manage linked providers.
 
 ## Review reminders by email
 

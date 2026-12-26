@@ -28,16 +28,16 @@ public sealed class LinkExternalLoginCommandHandler(
 {
     public async Task<AuthResult> Handle(LinkExternalLoginCommand request, CancellationToken cancellationToken)
     {
-        var identity = tickets.Read(request.Ticket) ?? throw new ValidationException([
+        var (identity, userId) = tickets.Read(request.Ticket) ?? throw new ValidationException([
             new ValidationFailure(nameof(request.Ticket), "Đã quá thời gian gắn tài khoản. Hãy đăng nhập lại từ đầu.")
         ]);
 
         var user = await dbContext.Users.AsNoTracking()
-            .SingleOrDefaultAsync(user => user.Email == identity.Email, cancellationToken);
+            .SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
         if (user?.PasswordHash is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
             throw new InvalidCredentialsException();
 
-        await ExternalLogins.LinkAsync(dbContext, identity, user.Id, timeProvider, cancellationToken);
+        await ExternalLogins.LinkAsync(dbContext, identity, userId, timeProvider, cancellationToken);
         return new AuthResult(user.Id, user.Email, user.DisplayName, tokenGenerator.GenerateToken(user));
     }
 }

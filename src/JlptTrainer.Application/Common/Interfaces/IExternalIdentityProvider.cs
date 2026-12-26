@@ -13,9 +13,12 @@ public interface IExternalIdentityProvider
     Task<ExternalIdentity> IdentifyAsync(SignInProvider provider, string code, string codeVerifier, CancellationToken cancellationToken);
 }
 
-/// Giữ danh tính đã xác minh trong lúc chờ người dùng nhập mật khẩu của tài khoản có sẵn.
+/// Danh tính đã xác minh và tài khoản sẽ gắn vào.
+public sealed record ExternalLinkTicket(ExternalIdentity Identity, Guid UserId);
+
+/// Giữ yêu cầu gắn trong lúc chờ người dùng nhập mật khẩu của tài khoản có sẵn.
 public interface IExternalLinkTickets
 {
-    string Issue(ExternalIdentity identity);
-    ExternalIdentity? Read(string ticket);
+    string Issue(ExternalLinkTicket ticket);
+    ExternalLinkTicket? Read(string ticket);
 }

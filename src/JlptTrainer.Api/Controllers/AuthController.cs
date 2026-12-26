@@ -44,6 +44,13 @@ namespace JlptTrainer.Api.Controllers
             SignInProvider provider, ExternalSignInRequest request, CancellationToken cancellationToken) =>
             Ok(await mediator.Send(new ExternalSignInCommand(provider, request.Code, request.CodeVerifier), cancellationToken));
 
+        [Authorize]
+        [EnableRateLimiting("sign-in")]
+        [HttpPost("external/{provider}/connect")]
+        public async Task<ActionResult<ExternalSignInResult>> ConnectExternally(
+            SignInProvider provider, ExternalSignInRequest request, CancellationToken cancellationToken) =>
+            Ok(await mediator.Send(new ConnectExternalLoginCommand(provider, request.Code, request.CodeVerifier), cancellationToken));
+
         [EnableRateLimiting("sign-in")]
         [HttpPost("external/link")]
         public async Task<ActionResult<AuthResult>> LinkExternalLogin(LinkExternalLoginCommand command, CancellationToken cancellationToken) =>

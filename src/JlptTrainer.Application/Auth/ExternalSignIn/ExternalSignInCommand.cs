@@ -1,4 +1,3 @@
-using FluentValidation;
 using JlptTrainer.Application.Auth.Commands.Register;
 using JlptTrainer.Application.Common.Exceptions;
 using JlptTrainer.Application.Common.Interfaces;
@@ -10,21 +9,13 @@ using Microsoft.EntityFrameworkCore;
 namespace JlptTrainer.Application.Auth.ExternalSignIn;
 
 public sealed record ExternalSignInCommand(SignInProvider Provider, string Code, string CodeVerifier)
-    : IRequest<ExternalSignInResult>;
+    : IRequest<ExternalSignInResult>, IExternalCode;
 
-/// `Session` khi đã đăng nhập, `Link` khi email thuộc một tài khoản có mật khẩu và chưa gắn nhà cung cấp này.
+/// `Session` khi đã đăng nhập, `Link` khi cần mật khẩu của tài khoản có `Email` để gắn nhà cung cấp này.
 public sealed record ExternalSignInResult(AuthResult? Session, ExternalLinkOffer? Link);
 public sealed record ExternalLinkOffer(string Ticket, string Email);
 
-public sealed class ExternalSignInCommandValidator : AbstractValidator<ExternalSignInCommand>
-{
-    public ExternalSignInCommandValidator()
-    {
-        RuleFor(command => command.Provider).IsInEnum();
-        RuleFor(command => command.Code).NotEmpty().MaximumLength(2048);
-        RuleFor(command => command.CodeVerifier).NotEmpty().Matches("\\A[A-Za-z0-9._~-]{43,128}\\z");
-    }
-}
+public sealed class ExternalSignInCommandValidator : ExternalCodeValidator<ExternalSignInCommand>;
 
 public sealed class ExternalSignInCommandHandler(
     IApplicationDbContext dbContext,
@@ -64,7 +55,7 @@ public sealed class ExternalSignInCommandHandler(
         if (owner is null) return null;
 
         // Email lúc đăng ký bằng mật khẩu chưa được xác minh, nên phải chứng minh là chủ tài khoản.
-        if (owner.PasswordHash is not null) return new(null, new(tickets.Issue(identity), identity.Email));
+        if (owner.PasswordHash is not null) return new(null, new(tickets.Issue(new(identity, owner.Id)), owner.Email));
 
         await ExternalLogins.LinkAsync(dbContext, identity, owner.Id, timeProvider, cancellationToken);
         return SignedIn(owner);

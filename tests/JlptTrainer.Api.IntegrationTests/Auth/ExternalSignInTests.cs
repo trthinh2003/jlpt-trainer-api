@@ -160,6 +160,34 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
         Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync("/api/auth/external/google")).StatusCode);
     }
 
+    [Fact]
+    public async Task SignedInAccount_ConnectsProviderWithAnotherEmail_AfterItsPassword()
+    {
+        var account = await RegisterAsync(NewProfile().Email!);
+        var profile = NewProfile();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await ConnectAsync("github", profile)).StatusCode);
+
+        Authorize(account);
+        var offered = await ReadAsync(await ConnectAsync("github", profile));
+        Assert.Null(offered.Session);
+        Assert.Equal(account.Email, offered.Link!.Email);
+        Assert.Empty((await MethodsAsync()).Providers);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LinkAsync(offered.Link.Ticket, "Wrong1234")).StatusCode);
+        (await LinkAsync(offered.Link.Ticket, Password)).EnsureSuccessStatusCode();
+        Assert.Equal(["GitHub"], (await MethodsAsync()).Providers);
+
+        // Gắn lại đúng tài khoản cũ thì không hỏi thêm. Tài khoản GitHub thứ hai bị từ chối.
+        Assert.Equal(account.UserId, (await ReadAsync(await ConnectAsync("github", profile))).Session!.UserId);
+        Assert.Equal(HttpStatusCode.Conflict, (await ConnectAsync("github", NewProfile())).StatusCode);
+
+        // Đăng nhập bằng GitHub vào đúng tài khoản dù khác email, người khác không gắn được GitHub này.
+        Assert.Equal(account.UserId, (await SignInAsync("github", profile)).Session!.UserId);
+        Authorize((await SignInAsync("google", NewProfile())).Session!);
+        Assert.Equal(HttpStatusCode.Conflict, (await ConnectAsync("github", profile)).StatusCode);
+        Assert.NotNull((await ReadAsync(await ConnectAsync("github", NewProfile()))).Session);
+        Assert.Equal(["Google", "GitHub"], (await MethodsAsync()).Providers);
+    }
+
     [Theory]
     [InlineData("google")]
     [InlineData("github")]
@@ -194,9 +222,9 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
     public async Task LinkTicket_CannotBeEdited()
     {
         var tickets = _app.Services.GetRequiredService<IExternalLinkTickets>();
-        var identity = new ExternalIdentity(SignInProvider.GitHub, "42", "a@example.com", "A");
-        var ticket = tickets.Issue(identity);
-        Assert.Equal(identity, tickets.Read(ticket));
+        var pending = new ExternalLinkTicket(new(SignInProvider.GitHub, "42", "a@example.com", "A"), Guid.NewGuid());
+        var ticket = tickets.Issue(pending);
+        Assert.Equal(pending, tickets.Read(ticket));
         Assert.Null(tickets.Read(ticket[..^4] + "AAAA"));
         Assert.Null(tickets.Read(""));
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/auth/sign-in-methods")).StatusCode);
@@ -209,9 +237,14 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
     private Task<HttpResponseMessage> SendAsync(string provider, string code, string? verifier = null) =>
         _client.PostAsJsonAsync($"/api/auth/external/{provider}", new { code, codeVerifier = verifier ?? Verifier });
 
-    private async Task<ExternalSignInResult> SignInAsync(string provider, Profile profile)
+    private Task<HttpResponseMessage> ConnectAsync(string provider, Profile profile) =>
+        _client.PostAsJsonAsync($"/api/auth/external/{provider}/connect", new { code = _server.Issue(profile), codeVerifier = Verifier });
+
+    private async Task<ExternalSignInResult> SignInAsync(string provider, Profile profile) =>
+        await ReadAsync(await SendAsync(provider, _server.Issue(profile)));
+
+    private static async Task<ExternalSignInResult> ReadAsync(HttpResponseMessage response)
     {
-        var response = await SendAsync(provider, _server.Issue(profile));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<ExternalSignInResult>())!;
     }

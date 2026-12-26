@@ -71,6 +71,41 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task Heatmap_CountsAnsweredGamesByVietnamDay()
+    {
+        factory.Clock.Now = new DateTimeOffset(2026, 11, 22, 5, 0, 0, TimeSpan.Zero);
+        using var learner = factory.CreateClient();
+        using var manager = factory.CreateClient();
+        using var other = factory.CreateClient();
+        var learnerAccount = await learner.AuthenticateAsync();
+        var otherAccount = await other.AuthenticateAsync();
+        await manager.AuthenticateAsCatalogManagerAsync(factory);
+        await GradeAsync(learner, await AddCardAsync(learner, await CreateVocabAsync(manager)), Guid.NewGuid());
+
+        // 17:00 UTC ngày 20 là 0:00 ngày 21 giờ Việt Nam.
+        var midnight = new DateTimeOffset(2026, 11, 20, 17, 0, 0, TimeSpan.Zero);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Battles.AddRange(
+            Game(learnerAccount.UserId, midnight.AddDays(-1).AddTicks(-10), answered: true),
+            Game(learnerAccount.UserId, midnight.AddTicks(-10), answered: true),
+            Game(learnerAccount.UserId, midnight, answered: false),
+            Game(learnerAccount.UserId, factory.Clock.Now, answered: true),
+            Game(learnerAccount.UserId, factory.Clock.Now, answered: true),
+            Game(otherAccount.UserId, midnight, answered: true));
+        await db.SaveChangesAsync();
+
+        var heatmap = await learner.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=3");
+        Assert.Equal(
+        [
+            new HeatmapEntryDto(new DateOnly(2026, 11, 20), 0, 1),
+            new HeatmapEntryDto(new DateOnly(2026, 11, 22), 1, 2),
+        ], heatmap!);
+        Assert.Equal(new HeatmapEntryDto(new DateOnly(2026, 11, 21), 0, 1),
+            Assert.Single((await other.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=3"))!));
+    }
+
+    [Fact]
     public async Task ConcurrentRetries_WithSameRequestId_RecordOnlyOneReview()
     {
         factory.Clock.Now = new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
@@ -134,6 +169,17 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
         Duration = TimeSpan.FromMinutes(1),
         TakenAt = factory.Clock.GetUtcNow(),
     };
+
+    private static Battle Game(Guid userId, DateTimeOffset startedAt, bool answered)
+    {
+        var question = new BattleQuestion(Guid.NewGuid(), Guid.NewGuid(), "猫", ["mèo", "chó", "cá", "chim"], 0);
+        var battle = new Battle
+        {
+            UserId = userId, Level = JlptLevel.N5, StartedAt = startedAt, ExpiresAt = startedAt.AddSeconds(60), Questions = [question],
+        };
+        if (answered) Assert.True(battle.TryPlay(Guid.NewGuid(), question.Id, 1, startedAt.AddSeconds(2)));
+        return battle;
+    }
 
     private static async Task<Guid> CreateVocabAsync(HttpClient manager)
     {

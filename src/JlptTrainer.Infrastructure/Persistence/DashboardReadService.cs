@@ -9,8 +9,15 @@ namespace JlptTrainer.Infrastructure.Persistence;
 internal sealed class DashboardReadService(DapperContext dapperContext) : IDashboardReadService
 {
     private const string HeatmapSql = """
-        SELECT CAST(study_date AS timestamp) AS StudyDate, review_count AS ReviewCount
+        SELECT CAST(study_date AS timestamp) AS StudyDate,
+               COALESCE(review_count, 0) AS ReviewCount, COALESCE(game_count, 0) AS GameCount
         FROM get_study_heatmap(@UserId, @FromUtc)
+        FULL JOIN (
+            SELECT CAST(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) AS study_date, COUNT(*) AS game_count
+            FROM battles
+            WHERE user_id = @UserId AND started_at >= @FromUtc AND version > 0
+            GROUP BY 1
+        ) games USING (study_date)
         WHERE study_date < CAST(@UntilUtc AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date)
         ORDER BY study_date;
         """;
@@ -35,7 +42,7 @@ internal sealed class DashboardReadService(DapperContext dapperContext) : IDashb
         var rows = await connection.QueryAsync<HeatmapRow>(new CommandDefinition(
             HeatmapSql, new { UserId = userId, FromUtc = fromUtc, UntilUtc = untilUtc }, cancellationToken: cancellationToken));
 
-        return rows.Select(row => new HeatmapEntryDto(DateOnly.FromDateTime(row.StudyDate), row.ReviewCount)).ToList();
+        return rows.Select(row => new HeatmapEntryDto(DateOnly.FromDateTime(row.StudyDate), row.ReviewCount, row.GameCount)).ToList();
     }
 
     public async Task<ProgressStatsResult> GetProgressAsync(Guid userId, int masteryThreshold, CancellationToken cancellationToken)
@@ -52,7 +59,7 @@ internal sealed class DashboardReadService(DapperContext dapperContext) : IDashb
                 DateOnly.FromDateTime(row.TakenDate), (JlptLevel)row.Level, (double)row.AverageScore, row.TestCount)).ToList());
     }
 
-    private sealed record HeatmapRow(DateTime StudyDate, long ReviewCount);
+    private sealed record HeatmapRow(DateTime StudyDate, long ReviewCount, long GameCount);
     private sealed record CardProgressRow(int CardType, long TotalCards, long MasteredCount);
     private sealed record MockTestTrendRow(DateTime TakenDate, int Level, decimal AverageScore, long TestCount);
 }

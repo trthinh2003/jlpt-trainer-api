@@ -1,6 +1,7 @@
 ﻿using JlptTrainer.Application.Dashboard.Queries.GetProgressStats;
 using JlptTrainer.Application.Dashboard.Queries.GetStudyHeatmap;
 using JlptTrainer.Application.Dashboard.Commands.OfferStudyRecommendations;
+using JlptTrainer.Application.Dashboard.Commands.RecordGame;
 using JlptTrainer.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -30,6 +31,13 @@ namespace JlptTrainer.Api.Controllers
         {
             var result = await mediator.Send(new GetProgressStatsQuery(), cancellationToken);
             return Ok(result);
+        }
+
+        [HttpPut("garden-plays/{id:guid}")]
+        public async Task<IActionResult> RecordGarden(Guid id, CancellationToken cancellationToken)
+        {
+            await mediator.Send(new RecordGardenCommand(id), cancellationToken);
+            return NoContent();
         }
 
         [HttpPost("study-recommendations")]

@@ -826,6 +826,33 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.ToTable("vocab_images", (string)null);
                 });
 
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.GamePlay", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("PlayedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("played_at");
+
+                    b.HasKey("UserId", "Id")
+                        .HasName("pk_game_plays");
+
+                    b.HasIndex("UserId", "PlayedAt")
+                        .HasDatabaseName("ix_game_plays_user_id_played_at");
+
+                    b.ToTable("game_plays", (string)null);
+                });
+
             modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -959,6 +986,16 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasForeignKey("JlptTrainer.Domain.Entities.VocabImage", "VocabId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_vocab_images_vocabs_vocab_id");
+                });
+
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.GamePlay", b =>
+                {
+                    b.HasOne("JlptTrainer.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_game_plays_users_user_id");
                 });
 
             modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>

@@ -46,7 +46,7 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
 
 新しい API を起動する前に、`./scripts/update-database.ps1` で `AddMockTestAttempts` を適用します。`POST /api/mocktests/attempts` に `level` と `questionCount` を送ると、制限時間 15 分のクイズを開始できます。`GET /api/mocktests/attempts/{id}` で再開し、`POST /api/mocktests/attempts/{id}/submit` に各問題の選択肢番号（0〜3、未回答は `null`）を `selectedChoices` として送信します。返された結果 ID は `GET /api/mocktests/{id}` で使います。旧提出 API は HTTP 410 を返します。過去の結果は履歴と PDF で引き続き確認できます。
 
-既存環境で学習進捗画面を有効にするには、API を停止し、`./scripts/update-database.ps1` で `AddReviewEvents` を適用してから、新しい API を起動します。各カードの最後の復習日時が履歴に移行され、その後は評価ごとに 1 件記録されます。同じカードと評価を再送する場合は、任意の UUID `requestId` を再利用します。`GET /api/dashboard/heatmap` は UTC 日付別の復習回数、`GET /api/dashboard/progress` はログインユーザーの習熟度とクイズの平均点を返します。
+既存環境で学習進捗画面を有効にするには、API を停止し、`./scripts/update-database.ps1` で `AddReviewEvents` を適用してから、新しい API を起動します。各カードの最後の復習日時が履歴に移行され、その後は評価ごとに 1 件記録されます。同じカードと評価を再送する場合は、任意の UUID `requestId` を再利用します。`GET /api/dashboard/heatmap` はベトナム時間（UTC+7）の日付別に、復習回数と 1 問以上回答したゲームの回数を返します。ゲームには 1 人用バトル、友達との対戦、単語の庭が含まれます。単語の庭は Vue が `PUT /api/dashboard/garden-plays/{id}` で記録します。対戦と庭の記録には `AddGamePlays` マイグレーションが必要です。`GET /api/dashboard/progress` はログインユーザーの習熟度とクイズの平均点を返します。
 
 `LinkQuizQuestionsToVocabulary` の適用後に作成したクイズでは、誤答・未回答の語彙を復習に追加できます。元の語彙を教材から削除しても、履歴には出題された問題が残ります。
 

@@ -1,7 +1,10 @@
+using System.Data.Common;
 using FluentValidation;
 using JlptTrainer.Application.Common.Interfaces;
+using JlptTrainer.Application.Dashboard.Commands.RecordGame;
 using JlptTrainer.Domain.Enums;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace JlptTrainer.Application.Battles.Duels;
 
@@ -30,15 +33,34 @@ public sealed class DuelValidator : AbstractValidator<DuelCommand>
     }
 }
 
-public sealed class DuelHandler(DuelRooms rooms, IApplicationDbContext db, ICurrentUserService user, TimeProvider clock)
-    : IRequestHandler<DuelCommand, DuelUpdate>
+public sealed class DuelHandler(DuelRooms rooms, IApplicationDbContext db, IGamePlayStore plays, ICurrentUserService user,
+    TimeProvider clock, ILogger<DuelHandler> logger) : IRequestHandler<DuelCommand, DuelUpdate>
 {
     public async Task<DuelUpdate> Handle(DuelCommand request, CancellationToken ct)
     {
         var id = user.UserId;
-        if (request.Action != "create") return rooms.Apply(id, request);
+        if (request.Action != "create")
+        {
+            var update = rooms.Apply(id, request);
+            if (request.Action == "answer" && update.Mine.Turns == 1) await CountAsync(id, request.QuestionId!.Value, ct);
+            return update;
+        }
+
         var level = request.Level!.Value;
         var deck = await BattleDeck.Draw(db, id, clock.GetUtcNow(), new(level), ct);
         return rooms.Create(id, level, deck);
+    }
+
+    // Câu đầu của mỗi người có mã riêng nên dùng làm mã lượt chơi.
+    private async Task CountAsync(Guid userId, Guid firstQuestion, CancellationToken ct)
+    {
+        try
+        {
+            await plays.RecordAsync(userId, firstQuestion, GameKind.Duel, clock.GetUtcNow(), ct);
+        }
+        catch (DbException exception)
+        {
+            logger.LogWarning("Duel was not counted as study time ({ErrorType}).", exception.GetType().Name);
+        }
     }
 }

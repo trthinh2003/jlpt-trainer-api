@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JlptTrainer.Application.Battles.Duels;
+using JlptTrainer.Application.Dashboard.Queries.GetStudyHeatmap;
 using JlptTrainer.Domain.Entities;
 using JlptTrainer.Domain.Enums;
 using JlptTrainer.Infrastructure.Persistence;
@@ -68,6 +69,7 @@ public class DuelEndpointsTests(ClockWebApplicationFactory factory) : IClassFixt
         Assert.NotEqual(q.Id, peer.Id);
         var answer = new { action = "answer", code, questionId = q.Id,
             choiceId = Array.IndexOf(q.Choices, q.Prompt + "!"), requestId = Guid.NewGuid() };
+        Assert.Equal(0, await GamesTodayAsync(a));
         var results = await Task.WhenAll(Send(a, answer), Send(a, answer));
         Assert.All(results, v => Assert.Equal(1, v.Turns));
         factory.Clock.Now += TimeSpan.FromSeconds(9);
@@ -75,5 +77,12 @@ public class DuelEndpointsTests(ClockWebApplicationFactory factory) : IClassFixt
         factory.Clock.Now += TimeSpan.FromSeconds(1);
         Assert.Equal("won", (await Send(b, sync)).Phase);
         Assert.Equal("lost", (await Send(a, sync)).Phase);
+
+        // Người đã trả lời được tính một lượt chơi, gửi trùng không tính thêm.
+        Assert.Equal(1, await GamesTodayAsync(a));
+        Assert.Equal(0, await GamesTodayAsync(b));
     }
+
+    private static async Task<long> GamesTodayAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=1"))!.Sum(day => day.GameCount);
 }

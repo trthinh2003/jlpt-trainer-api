@@ -1,5 +1,6 @@
 using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Application.Dashboard.Commands.OfferStudyRecommendations;
+using JlptTrainer.Application.Dashboard.Commands.RecordGame;
 using JlptTrainer.Application.GrammarPoints;
 using JlptTrainer.Application.Kanjis;
 using JlptTrainer.Application.ReviewCards;
@@ -62,6 +63,7 @@ public static class DependencyInjection
         services.AddSingleton(provider => new DapperContext(GetConnectionString(provider)));
         services.AddSingleton<IDashboardReadService, DashboardReadService>();
         services.AddSingleton<IStudyRecommendationStore, StudyRecommendationStore>();
+        services.AddSingleton<IGamePlayStore, GamePlayStore>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();

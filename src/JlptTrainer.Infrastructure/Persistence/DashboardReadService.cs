@@ -13,9 +13,14 @@ internal sealed class DashboardReadService(DapperContext dapperContext) : IDashb
                COALESCE(review_count, 0) AS ReviewCount, COALESCE(game_count, 0) AS GameCount
         FROM get_study_heatmap(@UserId, @FromUtc)
         FULL JOIN (
-            SELECT CAST(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) AS study_date, COUNT(*) AS game_count
-            FROM battles
-            WHERE user_id = @UserId AND started_at >= @FromUtc AND version > 0
+            SELECT CAST(played_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) AS study_date, COUNT(*) AS game_count
+            FROM (
+                SELECT started_at AS played_at FROM battles
+                WHERE user_id = @UserId AND started_at >= @FromUtc AND version > 0
+                UNION ALL
+                SELECT played_at FROM game_plays
+                WHERE user_id = @UserId AND played_at >= @FromUtc
+            ) played
             GROUP BY 1
         ) games USING (study_date)
         WHERE study_date < CAST(@UntilUtc AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date)

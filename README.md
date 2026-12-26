@@ -8,7 +8,7 @@ The learner interface lives in the companion [Vue frontend](https://github.com/t
 
 ## Kotoba Battle
 
-<img src="docs/screenshots/battle.png" width="480" alt="Solo practice in the Vue client with sample vocabulary">
+<img src="docs/screenshots/battle.jpg" width="480" alt="Solo practice in the Vue client with sample vocabulary">
 
 The API scores 60-second vocabulary rounds for N5, N4 and N3. Apply `AddBattles` and `AddBattleDueMode` with the migration script below. All battle endpoints require a bearer token.
 

@@ -8,7 +8,7 @@ Giao diện học nằm ở repo [Vue frontend](https://github.com/trthinh2003/j
 
 ## Kotoba Battle
 
-<img src="docs/screenshots/battle.png" width="480" alt="Đấu đơn với dữ liệu mẫu trên giao diện Vue">
+<img src="docs/screenshots/battle.jpg" width="480" alt="Đấu đơn với dữ liệu mẫu trên giao diện Vue">
 
 API chấm các trận đấu từ vựng 60 giây ở cấp N5, N4 và N3. Dùng script bên dưới để áp hai migration `AddBattles` và `AddBattleDueMode`. Các API Battle yêu cầu bearer token.
 

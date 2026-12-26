@@ -2,6 +2,7 @@
 {
     public sealed record MockTestPdfData(
         string UserDisplayName,
+        string Content,
         string Level,
         int TotalQuestions,
         int CorrectAnswers,

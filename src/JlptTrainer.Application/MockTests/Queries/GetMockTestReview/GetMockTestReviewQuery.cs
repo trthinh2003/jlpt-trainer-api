@@ -10,10 +10,10 @@ namespace JlptTrainer.Application.MockTests.Queries.GetMockTestReview;
 public sealed record GetMockTestReviewQuery(Guid ResultId) : IRequest<MockTestReviewDto>;
 
 public sealed record MockTestReviewQuestionDto(
-    string Word, string Reading, string[] Choices, int? SelectedChoiceIndex, int CorrectChoiceIndex, Guid? ReviewVocabId);
+    string Word, string Reading, string[] Choices, int? SelectedChoiceIndex, int CorrectChoiceIndex, Guid? ReviewReferenceId);
 
 public sealed record MockTestReviewDto(
-    Guid Id, JlptLevel Level, int TotalQuestions, int CorrectAnswers, double ScorePercentage,
+    Guid Id, CardType CardType, JlptLevel Level, int TotalQuestions, int CorrectAnswers, double ScorePercentage,
     TimeSpan Duration, DateTimeOffset TakenAt, IReadOnlyList<MockTestReviewQuestionDto>? Questions);
 
 public sealed class GetMockTestReviewQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
@@ -31,27 +31,31 @@ public sealed class GetMockTestReviewQueryHandler(IApplicationDbContext dbContex
         {
             var attempt = await dbContext.MockTestAttempts.AsNoTracking().Include(entry => entry.Questions)
                 .SingleAsync(entry => entry.Id == attemptId && entry.UserId == userId, cancellationToken);
-            var missedVocabIds = attempt.Questions
+            var missedIds = attempt.Questions
                 .Where(question => selections[question.Position] != question.CorrectChoiceIndex)
-                .Select(question => question.SourceVocabId)
+                .Select(question => question.SourceId)
                 .OfType<Guid>()
                 .ToArray();
-            List<Guid> availableVocabIds = missedVocabIds.Length == 0
+            var catalog = result.CardType switch
+            {
+                CardType.Kanji => dbContext.Kanjis.Select(kanji => kanji.Id),
+                CardType.Grammar => dbContext.GrammarPoints.Select(grammar => grammar.Id),
+                _ => dbContext.Vocabs.Select(vocab => vocab.Id),
+            };
+            HashSet<Guid> available = missedIds.Length == 0
                 ? []
-                : await dbContext.Vocabs.Where(vocab => missedVocabIds.Contains(vocab.Id))
-                    .Select(vocab => vocab.Id).ToListAsync(cancellationToken);
-            var available = availableVocabIds.ToHashSet();
+                : await catalog.Where(id => missedIds.Contains(id)).ToHashSetAsync(cancellationToken);
             questions = attempt.Questions.OrderBy(question => question.Position).Select(question =>
             {
                 var selected = selections[question.Position];
-                Guid? reviewVocabId = selected != question.CorrectChoiceIndex &&
-                    question.SourceVocabId is Guid id && available.Contains(id) ? id : null;
+                Guid? reviewReferenceId = selected != question.CorrectChoiceIndex &&
+                    question.SourceId is Guid id && available.Contains(id) ? id : null;
                 return new MockTestReviewQuestionDto(question.Word, question.Reading, question.Choices,
-                    selected, question.CorrectChoiceIndex, reviewVocabId);
+                    selected, question.CorrectChoiceIndex, reviewReferenceId);
             }).ToList();
         }
 
-        return new MockTestReviewDto(result.Id, result.Level, result.TotalQuestions, result.CorrectAnswers,
+        return new MockTestReviewDto(result.Id, result.CardType, result.Level, result.TotalQuestions, result.CorrectAnswers,
             result.ScorePercentage, result.Duration, result.TakenAt, questions);
     }
 }

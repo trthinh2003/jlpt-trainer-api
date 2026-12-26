@@ -20,6 +20,7 @@ namespace JlptTrainer.Application.MockTests.Queries.GetMockTestHistory
                 .Take(request.PageSize)
                 .Select(m => new MockTestHistoryItemDto(
                     m.Id,
+                    m.CardType,
                     m.Level,
                     m.TotalQuestions,
                     m.CorrectAnswers,

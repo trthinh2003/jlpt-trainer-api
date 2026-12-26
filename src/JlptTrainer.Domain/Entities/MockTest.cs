@@ -10,6 +10,8 @@ namespace JlptTrainer.Domain.Entities
         public Guid? AttemptId { get; set; }
         public int?[]? SelectedChoices { get; set; }
 
+        public CardType CardType { get; set; }
+
         public JlptLevel Level { get; set; } = JlptLevel.N5;
 
         public int TotalQuestions { get; set; }

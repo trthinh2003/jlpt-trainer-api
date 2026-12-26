@@ -12,7 +12,7 @@ public sealed class MockTestAttemptQuestionConfiguration : IEntityTypeConfigurat
             "ck_mock_test_attempt_questions_choices",
             "cardinality(choices) = 4 AND correct_choice_index >= 0 AND correct_choice_index < cardinality(choices)"));
         builder.HasKey(question => new { question.AttemptId, question.Position });
-        builder.Property(question => question.Word).HasMaxLength(100);
-        builder.Property(question => question.Reading).HasMaxLength(100);
+        builder.Property(question => question.Word).HasMaxLength(200);
+        builder.Property(question => question.Reading).HasMaxLength(420);
     }
 }

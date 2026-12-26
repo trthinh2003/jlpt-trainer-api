@@ -20,7 +20,8 @@ public class MockTestAttemptBoundaryTests(ClockWebApplicationFactory factory) : 
         var deadline = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
         var attempts = Enumerable.Range(0, 3).Select(_ =>
         {
-            var attempt = new MockTestAttempt(account.UserId, JlptLevel.N5, deadline.AddMinutes(-15), deadline);
+            var attempt = new MockTestAttempt(
+                account.UserId, CardType.Vocab, JlptLevel.N5, deadline.AddMinutes(-15), deadline);
             attempt.Questions.Add(new MockTestAttemptQuestion(0, Guid.NewGuid(), "word", "reading", ["a", "b", "c", "d"], 0));
             return attempt;
         }).ToArray();

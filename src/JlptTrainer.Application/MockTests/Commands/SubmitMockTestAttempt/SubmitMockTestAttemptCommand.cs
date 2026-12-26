@@ -50,6 +50,7 @@ public sealed class SubmitMockTestAttemptCommandHandler(
             AttemptId = attempt.Id,
             SelectedChoices = request.SelectedChoices,
             UserId = userId,
+            CardType = attempt.CardType,
             Level = attempt.Level,
             TotalQuestions = attempt.Questions.Count,
             CorrectAnswers = attempt.Questions.Count(question =>

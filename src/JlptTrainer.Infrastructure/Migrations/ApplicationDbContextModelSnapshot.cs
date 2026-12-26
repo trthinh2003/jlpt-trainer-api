@@ -329,6 +329,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("attempt_id");
 
+                    b.Property<int>("CardType")
+                        .HasColumnType("integer")
+                        .HasColumnName("card_type");
+
                     b.Property<int>("CorrectAnswers")
                         .HasColumnType("integer")
                         .HasColumnName("correct_answers");
@@ -386,6 +390,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("CardType")
+                        .HasColumnType("integer")
+                        .HasColumnName("card_type");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -435,18 +443,18 @@ namespace JlptTrainer.Infrastructure.Migrations
 
                     b.Property<string>("Reading")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(420)
+                        .HasColumnType("character varying(420)")
                         .HasColumnName("reading");
 
-                    b.Property<Guid?>("SourceVocabId")
+                    b.Property<Guid?>("SourceId")
                         .HasColumnType("uuid")
-                        .HasColumnName("source_vocab_id");
+                        .HasColumnName("source_id");
 
                     b.Property<string>("Word")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("word");
 
                     b.HasKey("AttemptId", "Position")

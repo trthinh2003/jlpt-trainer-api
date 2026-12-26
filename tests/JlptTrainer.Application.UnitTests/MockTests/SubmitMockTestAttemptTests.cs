@@ -20,7 +20,7 @@ public class SubmitMockTestAttemptTests
 
     private static MockTestAttempt Attempt(Guid user, Clock clock)
     {
-        var attempt = new MockTestAttempt(user, JlptLevel.N5, clock.Now.AddMinutes(-2), clock.Now.AddMinutes(1));
+        var attempt = new MockTestAttempt(user, CardType.Kanji, JlptLevel.N5, clock.Now.AddMinutes(-2), clock.Now.AddMinutes(1));
         foreach (var (position, correct) in new[] { (2, 3), (1, 0), (0, 2) })
             attempt.Questions.Add(new MockTestAttemptQuestion(position, Guid.NewGuid(), "word", "reading", ["a", "b", "c", "d"], correct));
         return attempt;
@@ -53,6 +53,7 @@ public class SubmitMockTestAttemptTests
         result.Id.Should().Be(id);
         result.CorrectAnswers.Should().Be(1);
         result.TotalQuestions.Should().Be(3);
+        result.CardType.Should().Be(CardType.Kanji);
         result.Duration.Should().Be(TimeSpan.FromMinutes(2));
         result.SelectedChoices.Should().Equal(2, null, 1);
     }

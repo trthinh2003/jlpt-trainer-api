@@ -32,6 +32,7 @@ namespace JlptTrainer.Infrastructure.PdfExport
                             column.Spacing(10);
 
                             column.Item().Text($"Người thi: {data.UserDisplayName}");
+                            column.Item().Text($"Nội dung: {data.Content}");
                             column.Item().Text($"Cấp độ: {data.Level}");
                             column.Item().Text(
                                 $"Thời gian làm bài: {FormatVietnamTime(data.TakenAt)}");

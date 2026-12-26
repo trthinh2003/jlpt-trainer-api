@@ -1,6 +1,7 @@
 ﻿using JlptTrainer.Application.Common.Exceptions;
 using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Domain.Entities;
+using JlptTrainer.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +36,12 @@ namespace JlptTrainer.Application.MockTests.Queries.GetMockTestResultPdf
 
             var data = new MockTestPdfData(
                 UserDisplayName: displayName,
+                Content: mockTest.CardType switch
+                {
+                    CardType.Kanji => "Kanji",
+                    CardType.Grammar => "Ngữ pháp",
+                    _ => "Từ vựng",
+                },
                 Level: mockTest.Level.ToString(),
                 TotalQuestions: mockTest.TotalQuestions,
                 CorrectAnswers: mockTest.CorrectAnswers,

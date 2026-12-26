@@ -71,10 +71,10 @@ public sealed class MockTestAttemptEndpointsTests(ClockWebApplicationFactory fac
         Assert.Equal(TimeSpan.FromMinutes(2), review.Duration);
         Assert.Equal(first.Word, review.Questions![0].Word);
         Assert.Equal(right, review.Questions[0].CorrectChoiceIndex);
-        Assert.Null(review.Questions[0].ReviewVocabId);
+        Assert.Null(review.Questions[0].ReviewReferenceId);
         Assert.Null(review.Questions[1].SelectedChoiceIndex);
-        Assert.Equal(available.Id, review.Questions[1].ReviewVocabId);
-        Assert.Null(review.Questions[2].ReviewVocabId);
+        Assert.Equal(available.Id, review.Questions[1].ReviewReferenceId);
+        Assert.Null(review.Questions[2].ReviewReferenceId);
         var add = new { cardType = CardType.Vocab, referenceId = available.Id };
         var additions = await Task.WhenAll(
             learner.PostAsJsonAsync("/api/reviewcards", add), learner.PostAsJsonAsync("/api/reviewcards", add));
@@ -134,6 +134,51 @@ public sealed class MockTestAttemptEndpointsTests(ClockWebApplicationFactory fac
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
     }
 
+    [Fact]
+    public async Task KanjiAndGrammar_KeepTheirTypeAndAddTheMatchingCard()
+    {
+        factory.Clock.Now = new DateTimeOffset(2026, 11, 19, 11, 0, 0, TimeSpan.Zero);
+        using var learner = factory.CreateClient();
+        await learner.AuthenticateAsync();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var kanjis = new[] { ("食", "ショク", "た.べる"), ("飲", "イン", "の.む"), ("見", "ケン", ""), ("畑", "", "はたけ") }.Select((row, index) =>
+            new Kanji { Level = JlptLevel.N2, Character = row.Item1, OnYomi = row.Item2, KunYomi = row.Item3, Meaning = $"kanji {index}", StrokeCount = 9 }).ToArray();
+        // Mẫu đầu có hai nghĩa, nghĩa này không được làm phương án sai của nghĩa kia.
+        var patterns = new[] { "〜そうだ", "〜そうだ", "〜ばかり", "〜ところ", new string('長', 200) }.Select((pattern, index) =>
+            new GrammarPoint { Level = JlptLevel.N2, Pattern = pattern, Meaning = $"mẫu {index}" }).ToArray();
+        db.Kanjis.AddRange(kanjis);
+        db.GrammarPoints.AddRange(patterns);
+        await db.SaveChangesAsync();
+
+        var readings = new[] { "On ショク · Kun た.べる", "On イン · Kun の.む", "On ケン", "Kun はたけ" };
+        var kanji = await StartAsync(learner, JlptLevel.N2, CardType.Kanji);
+        Assert.Equal(CardType.Kanji, kanji.CardType);
+        Assert.Equal(4, kanji.Questions.Count);
+        Assert.All(kanji.Questions, question =>
+            Assert.Equal(readings[Array.FindIndex(kanjis, entry => entry.Character == question.Word)], question.Reading));
+        var grammar = await StartAsync(learner, JlptLevel.N2, CardType.Grammar, 5);
+        Assert.Equal(5, grammar.Questions.Count);
+        Assert.All(grammar.Questions.Where(question => question.Word == "〜そうだ"), question =>
+            Assert.Single(question.Choices, choice => choice is "mẫu 0" or "mẫu 1"));
+
+        foreach (var attempt in new[] { kanji, grammar })
+        {
+            var id = await SubmitAsync(learner, $"/api/mocktests/attempts/{attempt.Id}/submit", new int?[attempt.Questions.Count]);
+            var review = (await learner.GetFromJsonAsync<MockTestReviewDto>($"/api/mocktests/{id}"))!;
+            Assert.Equal(attempt.CardType, review.CardType);
+            Assert.All(review.Questions!, question => Assert.NotNull(question.ReviewReferenceId));
+            var card = new { cardType = review.CardType, referenceId = review.Questions![0].ReviewReferenceId };
+            Assert.Equal(HttpStatusCode.OK, (await learner.PostAsJsonAsync("/api/reviewcards", card)).StatusCode);
+            await AssertPdfAsync(learner, $"/api/mocktests/{id}");
+        }
+
+        var history = (await learner.GetFromJsonAsync<PagedMockTestHistoryResult>("/api/mocktests/history"))!;
+        Assert.Equal([CardType.Kanji, CardType.Grammar], history.Items.Select(item => item.CardType).Order());
+        Assert.Equal(HttpStatusCode.BadRequest, (await learner.PostAsJsonAsync("/api/mocktests/attempts",
+            new { level = JlptLevel.N2, cardType = 3 })).StatusCode);
+    }
+
     private async Task<Vocab[]> SeedVocabularyAsync(JlptLevel level, params string[] meanings)
     {
         using var scope = factory.Services.CreateScope();
@@ -147,9 +192,10 @@ public sealed class MockTestAttemptEndpointsTests(ClockWebApplicationFactory fac
         return vocab;
     }
 
-    private static async Task<MockTestAttemptDto> StartAsync(HttpClient client, JlptLevel level)
+    private static async Task<MockTestAttemptDto> StartAsync(
+        HttpClient client, JlptLevel level, CardType cardType = CardType.Vocab, int questionCount = 4)
     {
-        using var response = await client.PostAsJsonAsync("/api/mocktests/attempts", new { level, questionCount = 4 });
+        using var response = await client.PostAsJsonAsync("/api/mocktests/attempts", new { level, questionCount, cardType });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<MockTestAttemptDto>())!;
     }

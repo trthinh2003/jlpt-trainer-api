@@ -60,6 +60,8 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
 
 `GET /api/reviewcards` でログイン中の学習者が保存したカードを取得できます。`cardType`、`level`、`due`、`search`、`pageNumber`、`pageSize` を指定できます。`DELETE /api/reviewcards/{id}` は自分のカードを削除し、復習履歴と共有教材を保持します。
 
+`DELETE /api/reviewcards/{id}/review/{requestId}` は自分のカードの直近の評価を取り消し、以前の復習予定に戻します。成功時は `204` を返します。その後に再び復習した場合や、`AddReviewUndo` 適用前の評価の場合は `409` を返します。
+
 ## Gmail でパスワードを再設定
 
 1. 送信用 Gmail アカウントで 2 段階認証を有効にし、アプリ パスワードを作成します。[Google の設定ガイド](https://support.google.com/mail/answer/185833)
@@ -77,6 +79,12 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
 3. バックエンドのルートから `./scripts/update-database.ps1` を実行して `AddPasswordResetFields` を適用し、API を再起動します。Vue のログイン画面で **Quên mật khẩu?**（パスワードをお忘れですか？）を選び、再設定したい JLPT Trainer アカウントのメールアドレスを入力します。`GmailAddress` は送信用のメールアドレスです。
 
 API は Gmail の SMTP サーバーにポート 587 の STARTTLS で接続します。デプロイ時は `FrontendOrigin` に Vue アプリの HTTPS オリジンを設定し、`PasswordReset__GmailAppPassword` をシークレット管理システムから環境変数として渡します。メールは API プロセス内のメモリキューに入ります。送信前に API が再起動した場合は、再設定リンクをもう一度リクエストできます。[Gmail の SMTP 設定](https://support.google.com/mail/answer/7104828)
+
+## 復習リマインダーメール
+
+学習者は時刻（ベトナム時間）を選び、復習予定のカードがある日にメールを受け取れます。上記の Gmail 設定を利用するため、先に `PasswordReset` を有効にし、`ReviewReminder__Enabled=true` を設定して API を再起動してください。初期設定では無効です。
+
+`GET /api/review-reminder` は `available` と選択した `hour` を返します。`PUT /api/review-reminder` では 0〜23 の `hour`、または停止する場合は `null` を保存します。メールは 1 人につき 1 日 1 通までで、復習予定のカードがある場合にのみ送信します。その時刻に API が停止していても 2 時間以内に復旧すれば送信し、それを過ぎた日は送信しません。メール内のリンクは `POST /api/review-reminder/stop` を呼び出し、ログインせずに停止できます。API は 1 インスタンスで実行し、[Gmail の送信制限](https://support.google.com/mail/answer/22839)を確認してください。
 
 ## 教材の管理
 

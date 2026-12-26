@@ -6,6 +6,7 @@ using JlptTrainer.Application.ReviewCards;
 using JlptTrainer.Application.Vocabs;
 using JlptTrainer.Application.Vocabs.Images;
 using JlptTrainer.Infrastructure.Auth;
+using JlptTrainer.Infrastructure.Email;
 using JlptTrainer.Infrastructure.ExcelImport;
 using JlptTrainer.Infrastructure.ExternalServices.Jisho;
 using JlptTrainer.Infrastructure.Media;
@@ -80,10 +81,19 @@ public static class DependencyInjection
             .BindConfiguration(PasswordResetSettings.SectionName)
             .Validate(settings => settings.IsValid(), "Cấu hình PasswordReset không hợp lệ.")
             .ValidateOnStart();
+        services.AddSingleton<GmailClient>();
         services.AddScoped<IPasswordResetEmailSender, GmailPasswordResetEmailSender>();
         services.AddSingleton<PasswordResetRequestQueue>();
         services.AddSingleton<IPasswordResetRequestQueue>(provider => provider.GetRequiredService<PasswordResetRequestQueue>());
         services.AddHostedService(provider => provider.GetRequiredService<PasswordResetRequestQueue>());
+
+        services.AddOptions<ReviewReminderMailSettings>()
+            .BindConfiguration(ReviewReminderMailSettings.SectionName)
+            .Validate<IOptions<PasswordResetSettings>>((settings, mail) => !settings.Enabled || mail.Value.Enabled,
+                "ReviewReminder dùng chung Gmail với PasswordReset, nên cần bật PasswordReset trước.")
+            .ValidateOnStart();
+        services.AddSingleton<IReviewReminderEmailSender, GmailReviewReminderEmailSender>();
+        services.AddHostedService<ReviewReminderWorker>();
 
         services.AddScoped<IExcelReader, ClosedXmlExcelReader>();
         services.AddScoped<IExcelTemplateGenerator, ClosedXmlExcelTemplateGenerator>();

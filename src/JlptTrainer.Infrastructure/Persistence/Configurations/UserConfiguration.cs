@@ -11,7 +11,11 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
 
         public void Configure(EntityTypeBuilder<User> builder)
         {
-            builder.ToTable(table => table.HasCheckConstraint("ck_users_valid_role", "role IN (0, 1)"));
+            builder.ToTable(table =>
+            {
+                table.HasCheckConstraint("ck_users_valid_role", "role IN (0, 1)");
+                table.HasCheckConstraint("ck_users_review_reminder_hour", "review_reminder_hour BETWEEN 0 AND 23");
+            });
             builder.Property(u => u.Email).HasMaxLength(255).IsRequired();
             builder.Property(u => u.DisplayName).HasMaxLength(100).IsRequired();
             builder.Property(u => u.CredentialVersion).IsConcurrencyToken();
@@ -20,6 +24,8 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
 
             builder.HasIndex(u => u.Email).IsUnique().HasDatabaseName(EmailIndexName);
             builder.HasIndex(u => u.PasswordResetTokenHash).IsUnique();
+            builder.HasIndex(u => u.ReviewReminderToken).IsUnique();
+            builder.HasIndex(u => u.ReviewReminderHour).HasFilter("review_reminder_hour IS NOT NULL");
         }
     }
 }

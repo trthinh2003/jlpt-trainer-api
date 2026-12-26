@@ -19,6 +19,21 @@ namespace JlptTrainer.Domain.Entities
 
         public string DisplayName { get; set; } = string.Empty;
 
+        /// Giờ gửi email nhắc ôn theo giờ Việt Nam. Trống là tắt.
+        public int? ReviewReminderHour { get; private set; }
+
+        /// Mã trong email để tắt nhắc mà không cần đăng nhập.
+        public Guid? ReviewReminderToken { get; private set; }
+
+        /// Ngày Việt Nam đã gửi lần gần nhất. Giữ lại khi tắt để bật lại trong ngày không gửi thêm.
+        public DateOnly? ReviewReminderSentOn { get; private set; }
+
+        public void SetReviewReminder(int? hour)
+        {
+            ReviewReminderHour = hour;
+            ReviewReminderToken = hour is null ? null : ReviewReminderToken ?? Guid.NewGuid();
+        }
+
         public void ChangePassword(string passwordHash)
         {
             PasswordHash = passwordHash;

@@ -60,6 +60,8 @@ Signed-in learners can send `POST /api/reviewcards/batch` with `cardType` (0 for
 
 `GET /api/reviewcards` lists the signed-in learner's saved cards. It accepts `cardType`, `level`, `due`, `search`, `pageNumber` and `pageSize`. `DELETE /api/reviewcards/{id}` removes an owned card and preserves its review history and the shared material.
 
+`DELETE /api/reviewcards/{id}/review/{requestId}` takes back the latest grade of an owned card and restores its previous schedule. It returns `204`, or `409` when the card has been reviewed again or the grade is older than the `AddReviewUndo` migration.
+
 ## Password reset with Gmail
 
 1. Enable 2-Step Verification for the Gmail sender account and create an App Password. [Google's App Password guide](https://support.google.com/mail/answer/185833).
@@ -77,6 +79,12 @@ Signed-in learners can send `POST /api/reviewcards/batch` with `cardType` (0 for
 3. From the backend repository root, run `./scripts/update-database.ps1` to apply `AddPasswordResetFields`, then restart the API. Open **Quên mật khẩu?** on the Vue sign-in page and enter the email for the JLPT Trainer account you want to recover. `GmailAddress` is the sender's mailbox.
 
 The API sends mail through Gmail SMTP over STARTTLS on port 587. For deployment, set `FrontendOrigin` to the Vue app's HTTPS origin and supply `PasswordReset__GmailAppPassword` through a secret manager as an environment variable. The API queues email in memory. If the API restarts before a message is sent, users can request a fresh link. [Gmail SMTP settings](https://support.google.com/mail/answer/7104828).
+
+## Review reminders by email
+
+Learners can choose an hour of the day, in Vietnam time, to receive an email when review cards are due. The feature reuses the Gmail settings above, so turn on `PasswordReset` first, then set `ReviewReminder__Enabled=true` and restart the API. It is off by default.
+
+`GET /api/review-reminder` returns `available` and the chosen `hour`. `PUT /api/review-reminder` saves an `hour` from 0 to 23, or `null` to turn reminders off. Each learner receives at most one email a day, and only when cards are due. If the API is down at that hour, it still sends within the next two hours and skips the day after that. Each email has a link that calls `POST /api/review-reminder/stop` to turn reminders off without signing in. Run a single API instance and check your [Gmail sending limits](https://support.google.com/mail/answer/22839).
 
 ## Catalog management
 

@@ -60,6 +60,8 @@ Người học đã đăng nhập có thể gọi `POST /api/reviewcards/batch` 
 
 `GET /api/reviewcards` liệt kê thẻ đã lưu của người đăng nhập, hỗ trợ `cardType`, `level`, `due`, `search`, `pageNumber` và `pageSize`. `DELETE /api/reviewcards/{id}` gỡ thẻ của chủ sở hữu và giữ lịch sử ôn cùng học liệu trong kho.
 
+`DELETE /api/reviewcards/{id}/review/{requestId}` hoàn tác lượt chấm gần nhất của thẻ và trả lại lịch ôn trước đó. API trả `204`, hoặc `409` khi thẻ đã được ôn thêm hay lượt chấm có trước migration `AddReviewUndo`.
+
 ## Quên mật khẩu qua Gmail
 
 1. Bật xác minh hai bước cho tài khoản Gmail dùng để gửi rồi tạo App Password. [Hướng dẫn của Google](https://support.google.com/mail/answer/185833).
@@ -77,6 +79,12 @@ Người học đã đăng nhập có thể gọi `POST /api/reviewcards/batch` 
 3. Từ thư mục `backend`, chạy `.\scripts\update-database.ps1` để áp migration `AddPasswordResetFields`, rồi khởi động lại API. Mở **Quên mật khẩu?** trên trang đăng nhập của Vue. Nhập email của tài khoản JLPT Trainer muốn khôi phục. `GmailAddress` là hộp thư gửi.
 
 Backend dùng Gmail SMTP qua STARTTLS ở cổng 587. Khi triển khai, đặt `FrontendOrigin` thành origin HTTPS của Vue và cấp `PasswordReset__GmailAppPassword` qua biến môi trường từ hệ thống quản lý bí mật. Email được gửi qua hàng đợi trong tiến trình API. Nếu API khởi động lại trước khi gửi, người dùng có thể yêu cầu link mới. [Cấu hình SMTP Gmail](https://support.google.com/mail/answer/7104828).
+
+## Nhắc ôn qua email
+
+Người học có thể chọn một giờ trong ngày, theo giờ Việt Nam, để nhận email khi có thẻ đến hạn. Tính năng dùng lại cấu hình Gmail ở trên, nên hãy bật `PasswordReset` trước, rồi đặt `ReviewReminder__Enabled=true` và khởi động lại API. Mặc định là tắt.
+
+`GET /api/review-reminder` trả `available` và `hour` đã chọn. `PUT /api/review-reminder` lưu `hour` từ 0 đến 23, hoặc `null` để tắt. Mỗi người nhận tối đa một email mỗi ngày và chỉ khi có thẻ đến hạn. Nếu API ngừng đúng giờ đó, email vẫn được gửi trong hai giờ kế tiếp, quá mốc này thì bỏ qua ngày đó. Mỗi email có link gọi `POST /api/review-reminder/stop` để tắt nhắc mà không cần đăng nhập. Chỉ chạy một tiến trình API và lưu ý [giới hạn gửi của Gmail](https://support.google.com/mail/answer/22839).
 
 ## Quản lý kho học liệu
 

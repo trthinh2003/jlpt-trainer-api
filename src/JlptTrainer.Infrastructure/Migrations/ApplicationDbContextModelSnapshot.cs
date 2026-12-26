@@ -612,6 +612,18 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("password_reset_token_hash");
 
+                    b.Property<int?>("ReviewReminderHour")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_reminder_hour");
+
+                    b.Property<DateOnly?>("ReviewReminderSentOn")
+                        .HasColumnType("date")
+                        .HasColumnName("review_reminder_sent_on");
+
+                    b.Property<Guid?>("ReviewReminderToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_reminder_token");
+
                     b.Property<int>("Role")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -629,8 +641,18 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_password_reset_token_hash");
 
+                    b.HasIndex("ReviewReminderHour")
+                        .HasDatabaseName("ix_users_review_reminder_hour")
+                        .HasFilter("review_reminder_hour IS NOT NULL");
+
+                    b.HasIndex("ReviewReminderToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_review_reminder_token");
+
                     b.ToTable("users", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_review_reminder_hour", "review_reminder_hour BETWEEN 0 AND 23");
+
                             t.HasCheckConstraint("ck_users_valid_role", "role IN (0, 1)");
                         });
                 });

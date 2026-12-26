@@ -72,11 +72,16 @@ public class DuelEndpointsTests(ClockWebApplicationFactory factory) : IClassFixt
         Assert.Equal(0, await GamesTodayAsync(a));
         var results = await Task.WhenAll(Send(a, answer), Send(a, answer));
         Assert.All(results, v => Assert.Equal(1, v.Turns));
+        Assert.All(results, v => Assert.Null(v.Answers));
         factory.Clock.Now += TimeSpan.FromSeconds(9);
         Assert.Equal(90, (await Send(b, sync)).Health[0]);
         factory.Clock.Now += TimeSpan.FromSeconds(1);
-        Assert.Equal("won", (await Send(b, sync)).Phase);
-        Assert.Equal("lost", (await Send(a, sync)).Phase);
+        var won = await Send(b, sync);
+        Assert.Equal("won", won.Phase);
+        Assert.Empty(won.Answers!);
+        var lost = await Send(a, sync);
+        Assert.Equal("lost", lost.Phase);
+        Assert.Equal(q.Prompt, Assert.Single(lost.Answers!).Prompt);
 
         // Người đã trả lời được tính một lượt chơi, gửi trùng không tính thêm.
         Assert.Equal(1, await GamesTodayAsync(a));

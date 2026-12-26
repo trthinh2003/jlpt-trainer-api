@@ -13,7 +13,7 @@ public record DuelCommand(string Action, string? Code = null, JlptLevel? Level =
 
 public record DuelView(string Code, JlptLevel Level, int Sequence, string Phase, int RemainingMs,
     bool Ready, bool OpponentJoined, bool OpponentReady, int[] Health, int Combo, int Turns,
-    bool? LastRight, QuestionDto? Question);
+    bool? LastRight, QuestionDto? Question, AnswerDto[]? Answers);
 public record DuelUpdate(DuelView Mine, Guid? OtherId, DuelView? Other);
 
 public sealed class DuelValidator : AbstractValidator<DuelCommand>

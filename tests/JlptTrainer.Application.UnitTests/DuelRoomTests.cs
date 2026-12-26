@@ -1,3 +1,4 @@
+using JlptTrainer.Application.Battles;
 using JlptTrainer.Application.Battles.Duels;
 using JlptTrainer.Application.Common.Exceptions;
 using JlptTrainer.Domain.Entities;
@@ -75,6 +76,39 @@ public class DuelRoomTests
         Assert.Equal(first.Health.Reverse(), second.Health);
         Assert.Equal(0, first.Combo);
         Assert.Equal(1, second.Combo);
+    }
+
+    [Fact]
+    public void Answers_AreSentToTheirOwnerOnlyAfterTheRoomEnds()
+    {
+        var deck = Deck();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var code = rooms.Create(a, JlptLevel.N5, deck).Mine.Code;
+        rooms.Apply(b, new("join", code));
+        rooms.Apply(a, new("ready", code));
+        rooms.Apply(b, new("ready", code));
+        clock.Now = clock.Now.AddSeconds(5);
+        void Answer(Guid player, bool right)
+        {
+            var q = rooms.Apply(player, new("sync", code)).Mine.Question!;
+            var index = Array.IndexOf(q.Choices, "yes");
+            Assert.Null(rooms.Apply(player, new("answer", code, null, q.Id, right ? index : Array.IndexOf(q.Choices, "a"), Guid.NewGuid())).Mine.Answers);
+        }
+        Answer(a, true);
+        clock.Now = clock.Now.AddSeconds(1);
+        Answer(a, false);
+        Answer(b, true);
+
+        var end = rooms.Apply(b, new("leave", code));
+        Assert.Equal(new[] { "lost", "won" }, new[] { end.Mine.Phase, end.Other!.Phase });
+        Assert.Equal(new AnswerDto("1", "yes", "yes", true, false, 3000, null), Assert.Single(end.Mine.Answers!));
+        Assert.Equal(new[]
+        {
+            new AnswerDto("1", "yes", "yes", true, false, 2000, null),
+            new AnswerDto("2", "yes", "a", false, false, 1000, deck[1].VocabId),
+        }, end.Other.Answers);
+        Assert.Equal(end.Other.Answers, rooms.Apply(a, new("sync", code)).Mine.Answers);
     }
 
     [Theory]

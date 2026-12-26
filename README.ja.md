@@ -13,7 +13,7 @@ JLPT N5〜N1 の学習を支援する ASP.NET Core API です。語彙・漢字�
 API は N5・N4・N3 の語彙を使った60秒の対戦を採点します。下記のスクリプトで `AddBattles` と `AddBattleDueMode` を適用してください。各 API には Bearer トークンが必要です。
 
 - **ひとりで練習** — `POST /api/battles` に `{"level":5,"dueOnly":false}` を送信します。`dueOnly` を true にすると、復習期限を迎えたカードで練習できます。`GET /api/battles` で自分の履歴を取得できます。対戦中の回答は復習日程に影響しません。
-- **友達と対戦** — ルーム操作には `POST /api/duels` を使います。SignalR は `/api/duels/live` でロングポーリングによる更新を配信します。Development ではルームの作成と入室が既定で有効です。他の環境では `Battle__AllowNewDuels=true` で有効にします。ルームは単一の API プロセスのメモリに保持され、再起動時に消えます。
+- **友達と対戦** — ルーム操作には `POST /api/duels` を使います。SignalR は `/api/duels/live` でロングポーリングによる更新を配信します。Development ではルームの作成と入室が既定で有効です。他の環境では `Battle__AllowNewDuels=true` で有効にします。ルーム終了後は `answers` に自分の解答だけが入り、復習に使えます。ルームは単一の API プロセスのメモリに保持され、再起動時に消えます。
 
 NuGet パッケージ、辞書データの出典、ClosedXML と QuestPDF Community の利用条件は[クレジットとライセンス](THIRD-PARTY-NOTICES.md)を参照してください。
 

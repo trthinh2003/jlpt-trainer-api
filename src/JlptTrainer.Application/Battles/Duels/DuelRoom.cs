@@ -118,6 +118,7 @@ internal sealed class DuelRoom(string code, Guid owner, JlptLevel level, BattleQ
         var q = phase == "playing" ? run.Questions[run.Version] : null;
         return new(code, level, Sequence, result, RemoveAt.HasValue ? 0 : (int)Math.Ceiling((deadline - now).TotalMilliseconds),
             me.Ready, other != null, other?.Ready ?? false, [me.Hp(other), other?.Hp(me) ?? 100], run.Combo,
-            run.Version, run.Version == 0 ? null : run.Combo > 0, q == null ? null : new(q.Id, q.Prompt, q.Choices));
+            run.Version, run.Version == 0 ? null : run.Combo > 0, q == null ? null : new(q.Id, q.Prompt, q.Choices),
+            RemoveAt.HasValue ? AnswerDto.From(run, deadline.AddMinutes(-1)) : null);
     }
 }

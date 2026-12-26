@@ -9,6 +9,7 @@ namespace JlptTrainer.Infrastructure.Persistence
         : DbContext(options), IApplicationDbContext
     {
         public DbSet<User> Users => Set<User>();
+        public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
         public DbSet<Vocab> Vocabs => Set<Vocab>();
         public DbSet<Battle> Battles => Set<Battle>();
         public DbSet<VideoLesson> VideoLessons => Set<VideoLesson>();

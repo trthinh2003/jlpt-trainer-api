@@ -80,6 +80,24 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
 
 API は Gmail の SMTP サーバーにポート 587 の STARTTLS で接続します。デプロイ時は `FrontendOrigin` に Vue アプリの HTTPS オリジンを設定し、`PasswordReset__GmailAppPassword` をシークレット管理システムから環境変数として渡します。メールは API プロセス内のメモリキューに入ります。送信前に API が再起動した場合は、再設定リンクをもう一度リクエストできます。[Gmail の SMTP 設定](https://support.google.com/mail/answer/7104828)
 
+## Google・GitHub でログイン
+
+認証情報を設定するまで無効です。どちらか一方だけでも使えます。
+
+1. [Google Auth Platform](https://console.cloud.google.com/auth/clients) で **Web application** クライアントを、[GitHub で OAuth app](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) を作成します。リダイレクト URI は `http://localhost:5173/login/google` と `http://localhost:5173/login/github` です。本番環境では `PasswordReset:FrontendOrigin` の HTTPS オリジンを使います。
+2. `src/JlptTrainer.Api/appsettings.Development.json` に追加するか、`ExternalSignIn__Google__ClientSecret` などの環境変数で渡します。
+
+   ```json
+   "ExternalSignIn": {
+     "Google": { "ClientId": "YOUR_ID.apps.googleusercontent.com", "ClientSecret": "YOUR_GOOGLE_SECRET" },
+     "GitHub": { "ClientId": "YOUR_GITHUB_ID", "ClientSecret": "YOUR_GITHUB_SECRET" }
+   }
+   ```
+
+3. `./scripts/update-database.ps1` で `AddExternalLogins` を適用し、API を再起動します。設定済みのプロバイダーのボタンがログイン画面に表示されます。
+
+`GET /api/auth/external` はプロバイダーの一覧を返します。Vue は PKCE 付きの認可コードフローを開始し、`code` と `codeVerifier` を `POST /api/auth/external/{provider}` に送ります。応答は `session`、またはそのメールアドレスにパスワード付きのアカウントがある場合は 10 分間有効な `ticket` を含む `link` です。`POST /api/auth/external/link` は `ticket` とアカウントの `password` を受け取ります。プロバイダーが確認済みのメールアドレスだけを受け付けます。`GET /api/auth/sign-in-methods` と `DELETE /api/auth/external/{provider}` で連携を確認・解除できます。
+
 ## 復習リマインダーメール
 
 学習者は時刻（ベトナム時間）を選び、復習予定のカードがある日にメールを受け取れます。上記の Gmail 設定を利用するため、先に `PasswordReset` を有効にし、`ReviewReminder__Enabled=true` を設定して API を再起動してください。初期設定では無効です。

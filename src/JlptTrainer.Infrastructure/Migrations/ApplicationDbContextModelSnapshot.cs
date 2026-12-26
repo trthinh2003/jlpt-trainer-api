@@ -169,6 +169,38 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.ToTable("battles", (string)null);
                 });
 
+            modelBuilder.Entity("JlptTrainer.Domain.Entities.ExternalLogin", b =>
+                {
+                    b.Property<int>("Provider")
+                        .HasColumnType("integer")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("subject");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Provider", "Subject")
+                        .HasName("pk_external_logins");
+
+                    b.HasIndex("UserId", "Provider")
+                        .IsUnique()
+                        .HasDatabaseName("ix_external_logins_user_id_provider");
+
+                    b.ToTable("external_logins", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_external_logins_valid_provider", "provider IN (0, 1)");
+                        });
+                });
+
             modelBuilder.Entity("JlptTrainer.Domain.Entities.GrammarPoint", b =>
                 {
                     b.Property<Guid>("Id")
@@ -598,7 +630,6 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnName("email");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
@@ -853,6 +884,16 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_battles_users_user_id");
+                });
+
+            modelBuilder.Entity("JlptTrainer.Domain.Entities.ExternalLogin", b =>
+                {
+                    b.HasOne("JlptTrainer.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_external_logins_users_user_id");
                 });
 
             modelBuilder.Entity("JlptTrainer.Domain.Entities.MockTest", b =>

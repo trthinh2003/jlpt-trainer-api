@@ -4,7 +4,9 @@ using JlptTrainer.Application.Auth.Commands.ChangePassword;
 using JlptTrainer.Application.Auth.Commands.Login;
 using JlptTrainer.Application.Auth.Commands.Register;
 using JlptTrainer.Application.Auth.Commands.ResetPassword;
+using JlptTrainer.Application.Auth.ExternalSignIn;
 using JlptTrainer.Application.Common.Interfaces;
+using JlptTrainer.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +32,38 @@ namespace JlptTrainer.Api.Controllers
         {
             var result = await mediator.Send(command, cancellationToken);
             return Ok(result);
+        }
+
+        [HttpGet("external")]
+        public IEnumerable<ExternalSignInOption> GetExternalSignIn([FromServices] IExternalIdentityProvider identities) =>
+            identities.SignInUrls.Select(option => new ExternalSignInOption(option.Key.ToString(), option.Value));
+
+        [EnableRateLimiting("sign-in")]
+        [HttpPost("external/{provider}")]
+        public async Task<ActionResult<ExternalSignInResult>> SignInExternally(
+            SignInProvider provider, ExternalSignInRequest request, CancellationToken cancellationToken) =>
+            Ok(await mediator.Send(new ExternalSignInCommand(provider, request.Code, request.CodeVerifier), cancellationToken));
+
+        [EnableRateLimiting("sign-in")]
+        [HttpPost("external/link")]
+        public async Task<ActionResult<AuthResult>> LinkExternalLogin(LinkExternalLoginCommand command, CancellationToken cancellationToken) =>
+            Ok(await mediator.Send(command, cancellationToken));
+
+        [Authorize]
+        [HttpDelete("external/{provider}")]
+        public async Task<IActionResult> UnlinkExternalLogin(SignInProvider provider, CancellationToken cancellationToken)
+        {
+            await mediator.Send(new UnlinkExternalLoginCommand(provider), cancellationToken);
+            return NoContent();
+        }
+
+        [Authorize]
+        [HttpGet("sign-in-methods")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<ActionResult<SignInMethodsResponse>> GetSignInMethods(CancellationToken cancellationToken)
+        {
+            var methods = await mediator.Send(new GetSignInMethods(), cancellationToken);
+            return Ok(new SignInMethodsResponse(methods.HasPassword, methods.Providers.Select(provider => provider.ToString())));
         }
 
         [Authorize]
@@ -72,4 +106,7 @@ namespace JlptTrainer.Api.Controllers
 
     public sealed record ForgotPasswordRequest([Required, EmailAddress, StringLength(255)] string Email);
     public sealed record AccountCapabilities(bool CanManageCatalog);
+    public sealed record ExternalSignInOption(string Provider, string SignInUrl);
+    public sealed record ExternalSignInRequest([Required] string Code, [Required] string CodeVerifier);
+    public sealed record SignInMethodsResponse(bool HasPassword, IEnumerable<string> Providers);
 }

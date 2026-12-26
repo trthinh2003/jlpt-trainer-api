@@ -80,6 +80,24 @@ Signed-in learners can send `POST /api/reviewcards/batch` with `cardType` (0 for
 
 The API sends mail through Gmail SMTP over STARTTLS on port 587. For deployment, set `FrontendOrigin` to the Vue app's HTTPS origin and supply `PasswordReset__GmailAppPassword` through a secret manager as an environment variable. The API queues email in memory. If the API restarts before a message is sent, users can request a fresh link. [Gmail SMTP settings](https://support.google.com/mail/answer/7104828).
 
+## Sign in with Google or GitHub
+
+Both are off until you add credentials, and each works without the other.
+
+1. Create a **Web application** client in the [Google Auth Platform](https://console.cloud.google.com/auth/clients) and an [OAuth app on GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). Set the redirect URI to `http://localhost:5173/login/google` and `http://localhost:5173/login/github`. In production, use the HTTPS origin set in `PasswordReset:FrontendOrigin`.
+2. Add the credentials to `src/JlptTrainer.Api/appsettings.Development.json`, or as environment variables such as `ExternalSignIn__Google__ClientSecret`.
+
+   ```json
+   "ExternalSignIn": {
+     "Google": { "ClientId": "YOUR_ID.apps.googleusercontent.com", "ClientSecret": "YOUR_GOOGLE_SECRET" },
+     "GitHub": { "ClientId": "YOUR_GITHUB_ID", "ClientSecret": "YOUR_GITHUB_SECRET" }
+   }
+   ```
+
+3. Run `./scripts/update-database.ps1` to apply `AddExternalLogins`, then restart the API. The sign-in page shows a button for each configured provider.
+
+`GET /api/auth/external` lists the providers. The Vue app starts the authorization code flow with PKCE and sends the result to `POST /api/auth/external/{provider}` with `code` and `codeVerifier`. The response holds a `session`, or a `link` with a ten-minute `ticket` when the email belongs to an account with a password. `POST /api/auth/external/link` accepts that `ticket` and the account's `password`. Only email addresses verified by the provider are accepted. `GET /api/auth/sign-in-methods` and `DELETE /api/auth/external/{provider}` manage linked providers.
+
 ## Review reminders by email
 
 Learners can choose an hour of the day, in Vietnam time, to receive an email when review cards are due. The feature reuses the Gmail settings above, so turn on `PasswordReset` first, then set `ReviewReminder__Enabled=true` and restart the API. It is off by default.

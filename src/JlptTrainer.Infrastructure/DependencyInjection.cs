@@ -81,6 +81,16 @@ public static class DependencyInjection
             .BindConfiguration(PasswordResetSettings.SectionName)
             .Validate(settings => settings.IsValid(), "Cấu hình PasswordReset không hợp lệ.")
             .ValidateOnStart();
+
+        services.AddOptions<ExternalSignInSettings>()
+            .BindConfiguration(ExternalSignInSettings.SectionName)
+            .Validate(settings => settings.IsValid(), "ExternalSignIn cần đủ ClientId và ClientSecret cho từng nhà cung cấp.")
+            .Validate<IOptions<PasswordResetSettings>>((settings, web) => !settings.Enabled || web.Value.HasValidOrigin(),
+                "ExternalSignIn cần PasswordReset:FrontendOrigin hợp lệ.")
+            .ValidateOnStart();
+        services.AddHttpClient<IExternalIdentityProvider, ExternalIdentityProvider>(client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<IExternalLinkTickets, ExternalLinkTickets>();
+
         services.AddSingleton<GmailClient>();
         services.AddScoped<IPasswordResetEmailSender, GmailPasswordResetEmailSender>();
         services.AddSingleton<PasswordResetRequestQueue>();

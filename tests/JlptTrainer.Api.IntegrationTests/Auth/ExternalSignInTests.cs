@@ -1,0 +1,237 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using JlptTrainer.Api.Controllers;
+using JlptTrainer.Application.Auth.Commands.ChangePassword;
+using JlptTrainer.Application.Auth.Commands.Login;
+using JlptTrainer.Application.Auth.Commands.Register;
+using JlptTrainer.Application.Auth.Commands.ResetPassword;
+using JlptTrainer.Application.Auth.ExternalSignIn;
+using JlptTrainer.Application.Common.Interfaces;
+using JlptTrainer.Domain.Enums;
+using JlptTrainer.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Profile = JlptTrainer.Api.IntegrationTests.Infrastructure.FakeIdentityServer.Profile;
+
+namespace JlptTrainer.Api.IntegrationTests.Auth;
+
+public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFactory>, IDisposable
+{
+    private const string Password = "Initial123";
+    private static readonly string Verifier = new('v', 43);
+
+    private readonly FakeIdentityServer _server = new();
+    private readonly CustomWebApplicationFactory _factory;
+    private readonly WebApplicationFactory<Program> _app;
+    private readonly HttpClient _client;
+
+    public ExternalSignInTests(CustomWebApplicationFactory factory)
+    {
+        _factory = factory;
+        _app = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PasswordReset:FrontendOrigin"] = "https://learn.example.invalid",
+                ["ExternalSignIn:Google:ClientId"] = "google-id",
+                ["ExternalSignIn:Google:ClientSecret"] = "google-secret",
+                ["ExternalSignIn:GitHub:ClientId"] = "github-id",
+                ["ExternalSignIn:GitHub:ClientSecret"] = "github-secret"
+            }));
+            builder.ConfigureTestServices(services => services.ConfigureHttpClientDefaults(
+                http => http.ConfigurePrimaryHttpMessageHandler(() => _server)));
+        });
+        _client = _app.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _app.Dispose();
+    }
+
+    [Fact]
+    public async Task Options_ListOnlyConfiguredProviders()
+    {
+        using var plain = _factory.CreateClient();
+        Assert.Empty((await plain.GetFromJsonAsync<ExternalSignInOption[]>("/api/auth/external"))!);
+        var refused = await plain.PostAsJsonAsync("/api/auth/external/google", new { code = "x", codeVerifier = Verifier });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        var options = (await _client.GetFromJsonAsync<ExternalSignInOption[]>("/api/auth/external"))!;
+        Assert.Equal(["Google", "GitHub"], options.Select(option => option.Provider));
+        var query = QueryHelpers.ParseQuery(new Uri(options[1].SignInUrl).Query);
+        Assert.StartsWith("https://github.com/login/oauth/authorize?", options[1].SignInUrl);
+        Assert.Equal("https://learn.example.invalid/login/github", query["redirect_uri"]);
+        Assert.DoesNotContain(options, option => option.SignInUrl.Contains("secret"));
+    }
+
+    [Theory]
+    [InlineData("google")]
+    [InlineData("github")]
+    public async Task FirstSignIn_CreatesAccount_AndLaterSignInsReturnToIt(string provider)
+    {
+        var profile = NewProfile();
+        var first = await SignInAsync(provider, profile);
+        Assert.Equal(profile.Email!.ToLowerInvariant(), first.Session!.Email);
+        Assert.Equal("Người học", first.Session.DisplayName);
+
+        var exchange = _server.Exchanges.Last();
+        Assert.Equal(Verifier, exchange["code_verifier"]);
+        Assert.Equal($"{provider}-secret", exchange["client_secret"]);
+        Assert.Equal($"https://learn.example.invalid/login/{provider}", exchange["redirect_uri"]);
+
+        // Email bên nhà cung cấp đổi thì vẫn vào đúng tài khoản cũ.
+        var later = await SignInAsync(provider, profile with { Email = $"{Guid.NewGuid()}@example.com" });
+        Assert.Equal(first.Session.UserId, later.Session!.UserId);
+
+        Authorize(first.Session);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/reviewcards/due")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ExistingPasswordAccount_IsLinkedOnlyWithItsPassword()
+    {
+        var profile = NewProfile();
+        var account = await RegisterAsync(profile.Email!);
+
+        var pending = await SignInAsync("google", profile);
+        Assert.Null(pending.Session);
+        Assert.Equal(account.Email, pending.Link!.Email);
+
+        var wrong = await LinkAsync(pending.Link.Ticket, "Wrong1234");
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync("ve-gia", Password)).StatusCode);
+        Assert.Null((await SignInAsync("google", profile)).Session);
+
+        var linked = await LinkAsync(pending.Link.Ticket, Password);
+        Assert.Equal(account.UserId, (await linked.Content.ReadFromJsonAsync<AuthResult>())!.UserId);
+        Assert.Equal(account.UserId, (await SignInAsync("google", profile)).Session!.UserId);
+
+        // Mật khẩu cũ vẫn dùng được.
+        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(account.Email, Password)).StatusCode);
+
+        // Một tài khoản Google khác có cùng email không chiếm được chỗ đã gắn.
+        var other = await SignInAsync("google", profile with { Subject = NewProfile().Subject });
+        Assert.Equal(HttpStatusCode.Conflict, (await LinkAsync(other.Link!.Ticket, Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AccountWithoutPassword_AcceptsSecondProviderWithSameVerifiedEmail()
+    {
+        var profile = NewProfile();
+        var account = (await SignInAsync("google", profile)).Session!;
+        Assert.Equal(account.UserId, (await SignInAsync("github", profile with { Subject = NewProfile().Subject })).Session!.UserId);
+
+        Authorize(account);
+        Assert.Equal(["Google", "GitHub"], (await MethodsAsync()).Providers);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync("/api/auth/external/google")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync("/api/auth/external/google")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.DeleteAsync("/api/auth/external/github")).StatusCode);
+        Assert.Equal(["GitHub"], (await MethodsAsync()).Providers);
+    }
+
+    [Fact]
+    public async Task AccountWithoutPassword_RejectsPasswordSignInUntilOneIsSetByEmail()
+    {
+        var profile = NewProfile();
+        var account = (await SignInAsync("google", profile)).Session!;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(account.Email, Password)).StatusCode);
+
+        Authorize(account);
+        Assert.False((await MethodsAsync()).HasPassword);
+        var change = await _client.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordCommand(Password, "Updated456"));
+        Assert.Equal(HttpStatusCode.Conflict, change.StatusCode);
+
+        _client.DefaultRequestHeaders.Authorization = null;
+        await _client.PostAsJsonAsync("/api/auth/forgot-password", new ForgotPasswordRequest(account.Email));
+        var token = await _app.Services.GetRequiredService<TestPasswordResetEmailSender>().ReceiveAsync(account.Email);
+        (await _client.PostAsJsonAsync("/api/auth/reset-password", new ResetPasswordCommand(token, Password))).EnsureSuccessStatusCode();
+
+        var login = await LoginAsync(account.Email, Password);
+        Authorize((await login.Content.ReadFromJsonAsync<AuthResult>())!);
+        Assert.True((await MethodsAsync()).HasPassword);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync("/api/auth/external/google")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("google")]
+    [InlineData("github")]
+    public async Task UnusableIdentity_IsRefusedWithoutCreatingAccount(string provider)
+    {
+        var unverified = NewProfile() with { Verified = false };
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(provider, _server.Issue(unverified))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(provider, _server.Issue(NewProfile() with { Email = null }))).StatusCode);
+
+        var code = _server.Issue(NewProfile());
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(provider, code)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(provider, code)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(provider, _server.Issue(NewProfile()), "ngan")).StatusCode);
+
+        _server.Down = true;
+        Assert.Equal(HttpStatusCode.BadGateway, (await SendAsync(provider, _server.Issue(NewProfile()))).StatusCode);
+
+        using var scope = _app.Services.CreateScope();
+        var email = unverified.Email!.ToLowerInvariant();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.AnyAsync(user => user.Email == email));
+    }
+
+    [Fact]
+    public async Task SimultaneousFirstSignIns_ShareOneAccount()
+    {
+        var profile = NewProfile();
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => SignInAsync("google", profile)));
+        Assert.Single(results.Select(result => result.Session!.UserId).Distinct());
+    }
+
+    [Fact]
+    public async Task LinkTicket_CannotBeEdited()
+    {
+        var tickets = _app.Services.GetRequiredService<IExternalLinkTickets>();
+        var identity = new ExternalIdentity(SignInProvider.GitHub, "42", "a@example.com", "A");
+        var ticket = tickets.Issue(identity);
+        Assert.Equal(identity, tickets.Read(ticket));
+        Assert.Null(tickets.Read(ticket[..^4] + "AAAA"));
+        Assert.Null(tickets.Read(""));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/auth/sign-in-methods")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.DeleteAsync("/api/auth/external/google")).StatusCode);
+    }
+
+    private static Profile NewProfile() =>
+        new(Random.Shared.NextInt64(1, long.MaxValue).ToString(), $"Hoc-{Guid.NewGuid()}@Example.com");
+
+    private Task<HttpResponseMessage> SendAsync(string provider, string code, string? verifier = null) =>
+        _client.PostAsJsonAsync($"/api/auth/external/{provider}", new { code, codeVerifier = verifier ?? Verifier });
+
+    private async Task<ExternalSignInResult> SignInAsync(string provider, Profile profile)
+    {
+        var response = await SendAsync(provider, _server.Issue(profile));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<ExternalSignInResult>())!;
+    }
+
+    private Task<HttpResponseMessage> LinkAsync(string ticket, string password) =>
+        _client.PostAsJsonAsync("/api/auth/external/link", new LinkExternalLoginCommand(ticket, password));
+
+    private Task<HttpResponseMessage> LoginAsync(string email, string password) =>
+        _client.PostAsJsonAsync("/api/auth/login", new LoginCommand(email, password));
+
+    private async Task<AuthResult> RegisterAsync(string email)
+    {
+        var response = await _client.PostAsJsonAsync("/api/auth/register", new RegisterCommand(email, Password, "Có mật khẩu"));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<AuthResult>())!;
+    }
+
+    private async Task<SignInMethodsResponse> MethodsAsync() =>
+        (await _client.GetFromJsonAsync<SignInMethodsResponse>("/api/auth/sign-in-methods"))!;
+
+    private void Authorize(AuthResult session) =>
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+}

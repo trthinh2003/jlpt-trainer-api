@@ -1,0 +1,28 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using JlptTrainer.Application.Common.Interfaces;
+using Microsoft.AspNetCore.DataProtection;
+
+namespace JlptTrainer.Infrastructure.Auth;
+
+internal sealed class ExternalLinkTickets(IDataProtectionProvider protection) : IExternalLinkTickets
+{
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    private readonly ITimeLimitedDataProtector _protector =
+        protection.CreateProtector("JlptTrainer.ExternalLinkTicket").ToTimeLimitedDataProtector();
+
+    public string Issue(ExternalIdentity identity) => _protector.Protect(JsonSerializer.Serialize(identity), Lifetime);
+
+    public ExternalIdentity? Read(string ticket)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ExternalIdentity>(_protector.Unprotect(ticket));
+        }
+        catch (Exception error) when (error is CryptographicException or FormatException or JsonException)
+        {
+            return null;
+        }
+    }
+}

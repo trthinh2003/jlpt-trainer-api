@@ -7,7 +7,8 @@ namespace JlptTrainer.Domain.Entities
     {
         public string Email { get; set; } = string.Empty;
 
-        public string PasswordHash { get; set; } = string.Empty;
+        /// Trống khi tài khoản chỉ đăng nhập bằng Google hoặc GitHub.
+        public string? PasswordHash { get; set; }
 
         public int CredentialVersion { get; private set; }
 

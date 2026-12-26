@@ -80,6 +80,24 @@ Người học đã đăng nhập có thể gọi `POST /api/reviewcards/batch` 
 
 Backend dùng Gmail SMTP qua STARTTLS ở cổng 587. Khi triển khai, đặt `FrontendOrigin` thành origin HTTPS của Vue và cấp `PasswordReset__GmailAppPassword` qua biến môi trường từ hệ thống quản lý bí mật. Email được gửi qua hàng đợi trong tiến trình API. Nếu API khởi động lại trước khi gửi, người dùng có thể yêu cầu link mới. [Cấu hình SMTP Gmail](https://support.google.com/mail/answer/7104828).
 
+## Đăng nhập bằng Google hoặc GitHub
+
+Cả hai tắt cho đến khi có thông tin cấu hình, và dùng độc lập với nhau.
+
+1. Tạo client loại **Web application** ở [Google Auth Platform](https://console.cloud.google.com/auth/clients) và một [OAuth app trên GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). Địa chỉ chuyển hướng là `http://localhost:5173/login/google` và `http://localhost:5173/login/github`. Khi triển khai, dùng origin HTTPS trong `PasswordReset:FrontendOrigin`.
+2. Thêm vào `src/JlptTrainer.Api/appsettings.Development.json`, hoặc đặt biến môi trường như `ExternalSignIn__Google__ClientSecret`.
+
+   ```json
+   "ExternalSignIn": {
+     "Google": { "ClientId": "YOUR_ID.apps.googleusercontent.com", "ClientSecret": "YOUR_GOOGLE_SECRET" },
+     "GitHub": { "ClientId": "YOUR_GITHUB_ID", "ClientSecret": "YOUR_GITHUB_SECRET" }
+   }
+   ```
+
+3. Chạy `.\scripts\update-database.ps1` để áp `AddExternalLogins`, rồi khởi động lại API. Trang đăng nhập hiện một nút cho mỗi nhà cung cấp đã cấu hình.
+
+`GET /api/auth/external` liệt kê nhà cung cấp. Vue chạy authorization code flow kèm PKCE và gửi `code`, `codeVerifier` tới `POST /api/auth/external/{provider}`. Phản hồi có `session`, hoặc có `link` với `ticket` hạn 10 phút khi email thuộc một tài khoản có mật khẩu. `POST /api/auth/external/link` nhận `ticket` và `password` của tài khoản đó. API chỉ nhận email đã được nhà cung cấp xác minh. `GET /api/auth/sign-in-methods` và `DELETE /api/auth/external/{provider}` dùng để xem và gỡ.
+
 ## Nhắc ôn qua email
 
 Người học có thể chọn một giờ trong ngày, theo giờ Việt Nam, để nhận email khi có thẻ đến hạn. Tính năng dùng lại cấu hình Gmail ở trên, nên hãy bật `PasswordReset` trước, rồi đặt `ReviewReminder__Enabled=true` và khởi động lại API. Mặc định là tắt.

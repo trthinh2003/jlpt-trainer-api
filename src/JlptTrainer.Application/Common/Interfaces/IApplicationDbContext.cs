@@ -6,6 +6,7 @@ namespace JlptTrainer.Application.Common.Interfaces
     public interface IApplicationDbContext
     {
         DbSet<User> Users { get; }
+        DbSet<ExternalLogin> ExternalLogins { get; }
         DbSet<Vocab> Vocabs { get; }
         DbSet<Battle> Battles { get; }
         DbSet<VideoLesson> VideoLessons { get; }

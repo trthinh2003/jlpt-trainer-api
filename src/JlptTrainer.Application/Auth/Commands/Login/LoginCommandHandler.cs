@@ -21,7 +21,7 @@ namespace JlptTrainer.Application.Auth.Commands.Login
             var user = await dbContext.Users
                 .FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
 
-            if (user is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
+            if (user?.PasswordHash is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
             {
                 throw new InvalidCredentialsException();
             }

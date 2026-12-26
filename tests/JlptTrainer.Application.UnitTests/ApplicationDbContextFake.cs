@@ -14,6 +14,7 @@ namespace JlptTrainer.Application.UnitTests
         }
 
         public DbSet<User> Users => Set<User>();
+        public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
         public DbSet<Vocab> Vocabs => Set<Vocab>();
         public DbSet<Battle> Battles => Set<Battle>();
         public DbSet<VideoLesson> VideoLessons => Set<VideoLesson>();
@@ -27,6 +28,7 @@ namespace JlptTrainer.Application.UnitTests
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<ExternalLogin>().HasKey(login => new { login.Provider, login.Subject });
             modelBuilder.Entity<VocabImage>().HasKey(image => image.ObjectKey);
             modelBuilder.Entity<Battle>().Property(b => b.Questions).HasConversion(
                 value => System.Text.Json.JsonSerializer.Serialize(value, System.Text.Json.JsonSerializerOptions.Default),

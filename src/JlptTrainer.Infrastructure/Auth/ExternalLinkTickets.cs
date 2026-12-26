@@ -10,7 +10,7 @@ internal sealed class ExternalLinkTickets(IDataProtectionProvider protection) : 
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     private readonly ITimeLimitedDataProtector _protector =
-        protection.CreateProtector("JlptTrainer.ExternalLinkTicket").ToTimeLimitedDataProtector();
+        protection.CreateProtector("JlptTrainer.ExternalLinkTicket.v2").ToTimeLimitedDataProtector();
 
     public string Issue(ExternalLinkTicket ticket) => _protector.Protect(JsonSerializer.Serialize(ticket), Lifetime);
 

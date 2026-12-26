@@ -19,6 +19,7 @@ namespace JlptTrainer.Infrastructure.Persistence.Configurations
             builder.Property(u => u.Email).HasMaxLength(255).IsRequired();
             builder.Property(u => u.DisplayName).HasMaxLength(100).IsRequired();
             builder.Property(u => u.CredentialVersion).IsConcurrencyToken();
+            builder.Property(u => u.ExternalLoginVersion).HasDefaultValue(0).IsConcurrencyToken();
             builder.Property(u => u.Role).HasDefaultValue(UserRole.Learner);
             builder.Property(u => u.PasswordResetTokenHash).HasMaxLength(64).IsConcurrencyToken();
 

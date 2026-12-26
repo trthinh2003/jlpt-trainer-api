@@ -24,12 +24,12 @@ public sealed class ConnectExternalLoginCommandHandler(
     {
         var userId = currentUser.UserId;
         var identity = await identities.IdentifyAsync(request.Provider, request.Code, request.CodeVerifier, cancellationToken);
-        var user = await dbContext.Users.AsNoTracking().SingleAsync(user => user.Id == userId, cancellationToken);
+        var user = await dbContext.Users.SingleAsync(user => user.Id == userId, cancellationToken);
         if (!await ExternalLogins.IsLinkedAsync(dbContext, identity, userId, cancellationToken))
         {
             // Hỏi mật khẩu để người lấy được phiên không tự thêm được lối vào lâu dài.
-            if (user.PasswordHash is not null) return new(null, new(tickets.Issue(new(identity, userId)), user.Email));
-            await ExternalLogins.LinkAsync(dbContext, identity, userId, timeProvider, cancellationToken);
+            if (user.PasswordHash is not null) return ExternalLogins.AskForPassword(tickets, identity, user, requiresSession: true);
+            await ExternalLogins.LinkAsync(dbContext, identity, user, timeProvider, cancellationToken);
         }
 
         return new(new AuthResult(user.Id, user.Email, user.DisplayName, tokenGenerator.GenerateToken(user)), null);

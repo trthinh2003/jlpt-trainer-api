@@ -31,7 +31,8 @@ public sealed class ExternalSignInCommandHandler(
 
         var user = new User { Email = identity.Email, DisplayName = identity.DisplayName };
         dbContext.Users.Add(user);
-        dbContext.ExternalLogins.Add(ExternalLogins.Create(identity, user.Id, timeProvider));
+        var login = ExternalLogins.Create(identity, user.Id, timeProvider);
+        dbContext.ExternalLogins.Add(login);
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -39,6 +40,8 @@ public sealed class ExternalSignInCommandHandler(
         catch (ConflictException)
         {
             // Một yêu cầu khác vừa tạo tài khoản với email này.
+            dbContext.ExternalLogins.Remove(login);
+            dbContext.Users.Remove(user);
             return await ResumeAsync(identity, cancellationToken) ?? throw ExternalLogins.Changed();
         }
 
@@ -51,13 +54,13 @@ public sealed class ExternalSignInCommandHandler(
             login.UserId == user.Id && login.Provider == identity.Provider && login.Subject == identity.Subject), cancellationToken);
         if (known is not null) return SignedIn(known);
 
-        var owner = await dbContext.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Email == identity.Email, cancellationToken);
+        var owner = await dbContext.Users.SingleOrDefaultAsync(user => user.Email == identity.Email, cancellationToken);
         if (owner is null) return null;
 
         // Email lúc đăng ký bằng mật khẩu chưa được xác minh, nên phải chứng minh là chủ tài khoản.
-        if (owner.PasswordHash is not null) return new(null, new(tickets.Issue(new(identity, owner.Id)), owner.Email));
+        if (owner.PasswordHash is not null) return ExternalLogins.AskForPassword(tickets, identity, owner, requiresSession: false);
 
-        await ExternalLogins.LinkAsync(dbContext, identity, owner.Id, timeProvider, cancellationToken);
+        await ExternalLogins.LinkAsync(dbContext, identity, owner, timeProvider, cancellationToken);
         return SignedIn(owner);
     }
 

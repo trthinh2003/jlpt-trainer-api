@@ -22,22 +22,26 @@ public sealed class LinkExternalLoginCommandValidator : AbstractValidator<LinkEx
 public sealed class LinkExternalLoginCommandHandler(
     IApplicationDbContext dbContext,
     IExternalLinkTickets tickets,
+    ICurrentUserService currentUser,
     IPasswordHasher passwordHasher,
     ITokenGenerator tokenGenerator,
     TimeProvider timeProvider) : IRequestHandler<LinkExternalLoginCommand, AuthResult>
 {
     public async Task<AuthResult> Handle(LinkExternalLoginCommand request, CancellationToken cancellationToken)
     {
-        var (identity, userId) = tickets.Read(request.Ticket) ?? throw new ValidationException([
-            new ValidationFailure(nameof(request.Ticket), "Đã quá thời gian gắn tài khoản. Hãy đăng nhập lại từ đầu.")
-        ]);
-
-        var user = await dbContext.Users.AsNoTracking()
-            .SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
-        if (user?.PasswordHash is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
+        var ticket = tickets.Read(request.Ticket) ?? throw InvalidTicket();
+        if (ticket.RequiresSession && currentUser.UserId != ticket.UserId) throw new InvalidCredentialsException();
+        var user = await dbContext.Users.SingleOrDefaultAsync(user => user.Id == ticket.UserId, cancellationToken);
+        if (user is null || user.CredentialVersion != ticket.CredentialVersion ||
+            user.ExternalLoginVersion != ticket.ExternalLoginVersion) throw InvalidTicket();
+        if (user.PasswordHash is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
             throw new InvalidCredentialsException();
 
-        await ExternalLogins.LinkAsync(dbContext, identity, userId, timeProvider, cancellationToken);
+        await ExternalLogins.LinkAsync(dbContext, ticket.Identity, user, timeProvider, cancellationToken);
         return new AuthResult(user.Id, user.Email, user.DisplayName, tokenGenerator.GenerateToken(user));
     }
+
+    private static ValidationException InvalidTicket() => new([
+        new ValidationFailure(nameof(LinkExternalLoginCommand.Ticket), "Yêu cầu gắn tài khoản không còn hiệu lực. Hãy thử lại từ đầu.")
+    ]);
 }

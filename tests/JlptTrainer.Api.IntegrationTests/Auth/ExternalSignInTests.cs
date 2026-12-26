@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Profile = JlptTrainer.Api.IntegrationTests.Infrastructure.FakeIdentityServer.Profile;
@@ -219,10 +220,89 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
     }
 
     [Fact]
+    public async Task ConnectTicket_RequiresTheOriginalAccount()
+    {
+        var owner = await RegisterAsync(NewProfile().Email!);
+        var other = await RegisterAsync(NewProfile().Email!);
+        Authorize(owner);
+        var ticket = (await ReadAsync(await ConnectAsync("github", NewProfile()))).Link!.Ticket;
+        Authorize(other);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LinkAsync(ticket, Password)).StatusCode);
+        Assert.Empty((await MethodsAsync()).Providers);
+        _client.DefaultRequestHeaders.Authorization = null;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LinkAsync(ticket, Password)).StatusCode);
+        Authorize(owner);
+        Assert.Empty((await MethodsAsync()).Providers);
+        (await LinkAsync(ticket, Password)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task SignInTicket_StopsWorkingAfterUseOrUnlink()
+    {
+        var profile = NewProfile();
+        var owner = await RegisterAsync(profile.Email!);
+        var ticket = (await SignInAsync("google", profile)).Link!.Ticket;
+        (await LinkAsync(ticket, Password)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(ticket, Password)).StatusCode);
+        Authorize(owner);
+        (await _client.DeleteAsync("/api/auth/external/google")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(ticket, Password)).StatusCode);
+        Assert.Empty((await MethodsAsync()).Providers);
+    }
+
+    [Fact]
+    public async Task PasswordChange_InvalidatesPendingLinkAndExternalSession()
+    {
+        var profile = NewProfile();
+        await RegisterAsync(profile.Email!);
+        var first = (await SignInAsync("google", profile)).Link!;
+        var login = await LinkAsync(first.Ticket, Password);
+        Authorize((await login.Content.ReadFromJsonAsync<AuthResult>())!);
+        var pending = (await SignInAsync("github", profile)).Link!;
+        (await _client.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordCommand(Password, "Updated456"))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/auth/sign-in-methods")).StatusCode);
+        _client.DefaultRequestHeaders.Authorization = null;
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(pending.Ticket, "Updated456")).StatusCode);
+    }
+
+    [Fact]
+    public async Task SimultaneousUnlinks_KeepOneSignInMethod()
+    {
+        var owner = (await SignInAsync("google", NewProfile())).Session!;
+        Authorize(owner);
+        (await ConnectAsync("github", NewProfile())).EnsureSuccessStatusCode();
+        var gate = new UnlinkGate();
+        using var app = _app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(gate))));
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Authorization = _client.DefaultRequestHeaders.Authorization;
+        var results = await Task.WhenAll(client.DeleteAsync("/api/auth/external/google"), client.DeleteAsync("/api/auth/external/github"));
+        Assert.Single((await MethodsAsync()).Providers);
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
+    }
+
+    private sealed class UnlinkGate : SaveChangesInterceptor
+    {
+        private int _arrivals;
+        private readonly TaskCompletionSource _both = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData data, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (data.Context!.ChangeTracker.Entries<Domain.Entities.ExternalLogin>().Any(entry => entry.State == EntityState.Deleted))
+            {
+                if (Interlocked.Increment(ref _arrivals) == 2) _both.TrySetResult();
+                await _both.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+            return result;
+        }
+    }
+
+    [Fact]
     public async Task LinkTicket_CannotBeEdited()
     {
         var tickets = _app.Services.GetRequiredService<IExternalLinkTickets>();
-        var pending = new ExternalLinkTicket(new(SignInProvider.GitHub, "42", "a@example.com", "A"), Guid.NewGuid());
+        var pending = new ExternalLinkTicket(new(SignInProvider.GitHub, "42", "a@example.com", "A"), Guid.NewGuid(), 1, 2, true);
         var ticket = tickets.Issue(pending);
         Assert.Equal(pending, tickets.Read(ticket));
         Assert.Null(tickets.Read(ticket[..^4] + "AAAA"));

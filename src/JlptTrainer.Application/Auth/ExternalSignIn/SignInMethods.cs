@@ -36,13 +36,16 @@ public sealed class UnlinkExternalLoginCommandHandler(IApplicationDbContext dbCo
     public async Task Handle(UnlinkExternalLoginCommand request, CancellationToken cancellationToken)
     {
         var userId = currentUser.UserId;
+        var user = await dbContext.Users.SingleAsync(user => user.Id == userId, cancellationToken);
         var logins = await dbContext.ExternalLogins.Where(login => login.UserId == userId).ToListAsync(cancellationToken);
         var login = logins.Find(login => login.Provider == request.Provider);
         if (login is null) return;
 
-        if (logins.Count == 1 && !await dbContext.Users.AnyAsync(user => user.Id == userId && user.PasswordHash != null, cancellationToken))
+        if (logins.Count == 1 && user.PasswordHash is null)
             throw new ConflictException("Đây là cách đăng nhập duy nhất. Hãy đặt mật khẩu trước khi gỡ.");
 
+        // Cả hai yêu cầu gỡ phải kiểm tra cùng một phiên bản dù gỡ hai nhà cung cấp khác nhau.
+        user.ExternalLoginsChanged();
         dbContext.ExternalLogins.Remove(login);
         try
         {
@@ -50,7 +53,9 @@ public sealed class UnlinkExternalLoginCommandHandler(IApplicationDbContext dbCo
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Một yêu cầu khác đã gỡ xong.
+            if (await dbContext.ExternalLogins.AsNoTracking().AnyAsync(
+                item => item.UserId == userId && item.Provider == request.Provider, cancellationToken))
+                throw ExternalLogins.Changed();
         }
     }
 }

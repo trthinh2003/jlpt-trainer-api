@@ -14,7 +14,8 @@ public interface IExternalIdentityProvider
 }
 
 /// Danh tính đã xác minh và tài khoản sẽ gắn vào.
-public sealed record ExternalLinkTicket(ExternalIdentity Identity, Guid UserId);
+public sealed record ExternalLinkTicket(
+    ExternalIdentity Identity, Guid UserId, int CredentialVersion, int ExternalLoginVersion, bool RequiresSession);
 
 /// Giữ yêu cầu gắn trong lúc chờ người dùng nhập mật khẩu của tài khoản có sẵn.
 public interface IExternalLinkTickets

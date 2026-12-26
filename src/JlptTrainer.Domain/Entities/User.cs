@@ -12,6 +12,10 @@ namespace JlptTrainer.Domain.Entities
 
         public int CredentialVersion { get; private set; }
 
+        public int ExternalLoginVersion { get; private set; }
+
+        public void ExternalLoginsChanged() => ExternalLoginVersion++;
+
         public UserRole Role { get; private set; } = UserRole.Learner;
 
         public string? PasswordResetTokenHash { get; private set; }

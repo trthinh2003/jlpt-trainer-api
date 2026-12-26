@@ -7,6 +7,13 @@ namespace JlptTrainer.Application.Auth.ExternalSignIn;
 
 internal static class ExternalLogins
 {
+    public static ExternalSignInResult AskForPassword(
+        IExternalLinkTickets tickets, ExternalIdentity identity, User user, bool requiresSession)
+    {
+        var ticket = new ExternalLinkTicket(identity, user.Id, user.CredentialVersion, user.ExternalLoginVersion, requiresSession);
+        return new(null, new(tickets.Issue(ticket), user.Email));
+    }
+
     public static ExternalLogin Create(ExternalIdentity identity, Guid userId, TimeProvider timeProvider) => new()
     {
         Provider = identity.Provider,
@@ -33,12 +40,17 @@ internal static class ExternalLogins
             : throw new ConflictException($"Tài khoản {identity.Provider} này đã gắn với một tài khoản JLPT Trainer khác.");
     }
 
-    public static async Task LinkAsync(IApplicationDbContext dbContext, ExternalIdentity identity, Guid userId,
+    public static async Task LinkAsync(IApplicationDbContext dbContext, ExternalIdentity identity, User user,
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
-        if (await IsLinkedAsync(dbContext, identity, userId, cancellationToken)) return;
+        if (await IsLinkedAsync(dbContext, identity, user.Id, cancellationToken))
+        {
+            if (user.PasswordHash is not null) throw Changed();
+            return;
+        }
 
-        dbContext.ExternalLogins.Add(Create(identity, userId, timeProvider));
+        user.ExternalLoginsChanged();
+        dbContext.ExternalLogins.Add(Create(identity, user.Id, timeProvider));
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);

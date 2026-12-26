@@ -26,10 +26,11 @@ public sealed class UndoReviewCommandHandler(
     public async Task Handle(UndoReviewCommand request, CancellationToken cancellationToken)
     {
         var userId = currentUser.UserId;
-        var review = await dbContext.ReviewEvents.SingleOrDefaultAsync(e =>
-            e.UserId == userId && e.RequestId == request.RequestId && e.ReviewCardId == request.ReviewCardId, cancellationToken);
+        // Đọc thẻ trước. Nếu một lần gửi trùng vừa hoàn tác xong thì lượt chấm đọc sau đã có UndoneAt.
         var card = await dbContext.ReviewCards.SingleOrDefaultAsync(
             c => c.Id == request.ReviewCardId && c.UserId == userId, cancellationToken);
+        var review = await dbContext.ReviewEvents.SingleOrDefaultAsync(e =>
+            e.UserId == userId && e.RequestId == request.RequestId && e.ReviewCardId == request.ReviewCardId, cancellationToken);
         if (review is null || card is null)
         {
             throw new NotFoundException(nameof(ReviewCard), request.ReviewCardId);

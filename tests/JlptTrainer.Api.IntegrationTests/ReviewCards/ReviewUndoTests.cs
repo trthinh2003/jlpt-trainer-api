@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using JlptTrainer.Application.Dashboard.Queries.GetStudyHeatmap;
@@ -6,7 +7,9 @@ using JlptTrainer.Domain.Entities;
 using JlptTrainer.Domain.Enums;
 using JlptTrainer.Domain.ValueObjects;
 using JlptTrainer.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JlptTrainer.Api.IntegrationTests.ReviewCards;
@@ -113,6 +116,48 @@ public sealed class ReviewUndoTests(CustomWebApplicationFactory factory) : IClas
             var changes = new[] { (await undo).IsSuccessStatusCode, (await grade).IsSuccessStatusCode }.Count(done => done);
             Assert.Equal(3 + changes, saved.Version);
             Assert.Equal(counted.Count == 0 ? Due : counted.MaxBy(review => review.CardVersion)!.NextReviewDate, saved.NextReviewDate);
+        }
+    }
+
+    [Fact]
+    public async Task RepeatedUndo_FinishingBetweenTheFirstOnesReads_StillSucceeds()
+    {
+        var pause = new PauseAfterRead();
+        using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(pause))));
+        using var client = app.CreateClient();
+        var card = await AddCardAsync(await client.AuthenticateAsync());
+        var requestId = Guid.NewGuid();
+        await GradeAsync(client, card, ReviewGrade.Good, requestId);
+
+        pause.Arm();
+        var first = UndoAsync(client, card, requestId);
+        await pause.Reached.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(HttpStatusCode.NoContent, (await UndoAsync(client, card, requestId)).StatusCode);
+        pause.Resume();
+        Assert.Equal(HttpStatusCode.NoContent, (await first).StatusCode);
+        Assert.Equal(Due, (await FindAsync(card)).NextReviewDate);
+    }
+
+    private sealed class PauseAfterRead : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _armed;
+
+        public Task Reached => _reached.Task;
+        public void Arm() => _armed = 1;
+        public void Resume() => _resume.TrySetResult();
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM review_") && Interlocked.Exchange(ref _armed, 0) == 1)
+            {
+                _reached.SetResult();
+                await _resume.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            }
+            return result;
         }
     }
 

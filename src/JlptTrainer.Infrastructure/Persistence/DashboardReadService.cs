@@ -34,10 +34,10 @@ internal sealed class DashboardReadService(DapperContext dapperContext) : IDashb
         """;
 
     private const string MockTestTrendSql = """
-        SELECT CAST(taken_date AS timestamp) AS TakenDate, level AS Level,
+        SELECT CAST(taken_date AS timestamp) AS TakenDate, card_type AS CardType, level AS Level,
                average_score AS AverageScore, test_count AS TestCount
         FROM get_mock_test_trend(@UserId)
-        ORDER BY taken_date, level;
+        ORDER BY taken_date, card_type, level;
         """;
 
     public async Task<List<HeatmapEntryDto>> GetHeatmapAsync(
@@ -61,10 +61,10 @@ internal sealed class DashboardReadService(DapperContext dapperContext) : IDashb
         return new ProgressStatsResult(
             cards.Select(row => new CardTypeProgressDto((CardType)row.CardType, row.TotalCards, row.MasteredCount)).ToList(),
             trend.Select(row => new MockTestTrendDto(
-                DateOnly.FromDateTime(row.TakenDate), (JlptLevel)row.Level, (double)row.AverageScore, row.TestCount)).ToList());
+                DateOnly.FromDateTime(row.TakenDate), (CardType)row.CardType, (JlptLevel)row.Level, (double)row.AverageScore, row.TestCount)).ToList());
     }
 
     private sealed record HeatmapRow(DateTime StudyDate, long ReviewCount, long GameCount);
     private sealed record CardProgressRow(int CardType, long TotalCards, long MasteredCount);
-    private sealed record MockTestTrendRow(DateTime TakenDate, int Level, decimal AverageScore, long TestCount);
+    private sealed record MockTestTrendRow(DateTime TakenDate, int CardType, int Level, decimal AverageScore, long TestCount);
 }

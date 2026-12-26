@@ -57,13 +57,18 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
         db.MockTests.AddRange(
             MockResult(learnerAccount.UserId, correct: 5),
             MockResult(learnerAccount.UserId, correct: 10),
+            MockResult(learnerAccount.UserId, correct: 2, CardType.Kanji),
             MockResult(otherAccount.UserId, correct: 0));
         await db.SaveChangesAsync();
 
         var progress = await learner.GetFromJsonAsync<ProgressStatsResult>("/api/dashboard/progress");
         Assert.NotNull(progress);
         Assert.Equal(new CardTypeProgressDto(CardType.Vocab, 1, 1), Assert.Single(progress.CardProgress));
-        Assert.Equal(new MockTestTrendDto(new DateOnly(2026, 11, 19), JlptLevel.N5, 75, 2), Assert.Single(progress.MockTestTrend));
+        Assert.Equal(
+        [
+            new(new DateOnly(2026, 11, 19), CardType.Vocab, JlptLevel.N5, 75, 2),
+            new(new DateOnly(2026, 11, 19), CardType.Kanji, JlptLevel.N5, 20, 1),
+        ], progress.MockTestTrend);
 
         Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/vocabs/{vocabId}")).StatusCode);
         var afterDeletion = await learner.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=2");
@@ -191,9 +196,10 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
         Assert.Null(backfill.Grade);
     }
 
-    private MockTest MockResult(Guid userId, int correct) => new()
+    private MockTest MockResult(Guid userId, int correct, CardType cardType = CardType.Vocab) => new()
     {
         UserId = userId,
+        CardType = cardType,
         Level = JlptLevel.N5,
         TotalQuestions = 10,
         CorrectAnswers = correct,

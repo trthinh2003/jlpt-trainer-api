@@ -19,6 +19,24 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
     : IClassFixture<ClockWebApplicationFactory>
 {
     [Fact]
+    public async Task Heatmap_ReviewsAroundUtcMidnightStayOnTheSameVietnamDay()
+    {
+        var midnight = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero);
+        factory.Clock.Now = midnight.AddTicks(-10);
+        using var learner = factory.CreateClient();
+        using var manager = factory.CreateClient();
+        await learner.AuthenticateAsync();
+        await manager.AuthenticateAsCatalogManagerAsync(factory);
+        var cardId = await AddCardAsync(learner, await CreateVocabAsync(manager));
+        await GradeAsync(learner, cardId, Guid.NewGuid());
+        factory.Clock.Now = midnight;
+        await GradeAsync(learner, cardId, Guid.NewGuid());
+
+        var heatmap = await learner.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=2");
+        Assert.Equal(new HeatmapEntryDto(new DateOnly(2026, 12, 31), 2), Assert.Single(heatmap!));
+    }
+
+    [Fact]
     public async Task Dashboard_GroupsReviewsByVietnamDayAndKeepsHistoryAfterCardDeletion()
     {
         // 17:00 UTC là 0:00 giờ Việt Nam.

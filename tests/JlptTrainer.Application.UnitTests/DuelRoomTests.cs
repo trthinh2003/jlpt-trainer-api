@@ -10,7 +10,7 @@ public class DuelRoomTests
 {
     private sealed class Clock : TimeProvider
     {
-        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public DateTimeOffset Now = new(2026, 12, 31, 23, 59, 50, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
@@ -184,6 +184,25 @@ public class DuelRoomTests
         Assert.Equal("won", rooms.Apply(a, new("sync", code)).Mine.Phase);
         clock.Now = clock.Now.AddMinutes(2);
         Assert.Throws<NotFoundException>(() => rooms.Apply(a, new("sync", code)));
+    }
+
+    [Fact]
+    public void LateGuestJoin_HostCanSyncImmediatelyAndStayConnected()
+    {
+        var host = Guid.NewGuid();
+        var guest = Guid.NewGuid();
+        var code = rooms.Create(host, JlptLevel.N5, Deck()).Mine.Code;
+        clock.Now = clock.Now.AddSeconds(15);
+        rooms.Apply(guest, new("join", code));
+        var synced = rooms.Apply(host, new("sync", code)).Mine;
+        Assert.Equal("waiting", synced.Phase);
+        Assert.True(synced.OpponentJoined);
+
+        clock.Now = clock.Now.AddSeconds(9);
+        rooms.Apply(guest, new("sync", code));
+        rooms.Apply(host, new("sync", code));
+        clock.Now = clock.Now.AddSeconds(1);
+        Assert.Equal("waiting", rooms.Apply(guest, new("sync", code)).Mine.Phase);
     }
 
     [Fact]

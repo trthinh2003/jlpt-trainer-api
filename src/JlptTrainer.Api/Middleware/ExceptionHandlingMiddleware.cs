@@ -14,6 +14,10 @@ namespace JlptTrainer.Api.Middleware
             {
                 await next(context);
             }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                if (!context.Response.HasStarted) context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            }
             catch (Exception ex)
             {
                 await HandleExceptionAsync(context, ex);

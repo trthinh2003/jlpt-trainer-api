@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using JlptTrainer.Api.Auth;
 using JlptTrainer.Api.Health;
 using JlptTrainer.Api.Middleware;
+using JlptTrainer.Api.Swagger;
 using JlptTrainer.Application;
 using JlptTrainer.Infrastructure;
 using JlptTrainer.Infrastructure.Auth;
@@ -24,6 +25,11 @@ builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    options.SupportNonNullableReferenceTypes();
+    options.UseAllOfToExtendReferenceSchemas();
+    options.SchemaFilter<SchemaDetailsFilter>();
+    options.DocumentFilter<RequiredPropertiesFilter>();
+
     options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
     {
         Name = "Authorization",

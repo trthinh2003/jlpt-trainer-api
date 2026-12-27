@@ -128,27 +128,29 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
             Assert.Single((await other.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=3"))!));
     }
 
-    [Fact]
-    public async Task GardenPlays_CountOncePerBedOnTheVietnamDayTheyHappened()
+    [Theory]
+    [InlineData("garden-plays")]
+    [InlineData("stall-plays")]
+    public async Task GamePlays_CountOncePerRoundOnTheVietnamDayTheyHappened(string route)
     {
         using var learner = factory.CreateClient();
         using var other = factory.CreateClient();
         using var guest = factory.CreateClient();
         await learner.AuthenticateAsync();
         await other.AuthenticateAsync();
-        var bed = Guid.NewGuid();
-        static Task<HttpResponseMessage> Record(HttpClient client, Guid id) =>
-            client.PutAsync($"/api/dashboard/garden-plays/{id}", null);
+        var round = Guid.NewGuid();
+        Task<HttpResponseMessage> Record(HttpClient client, Guid id) =>
+            client.PutAsync($"/api/dashboard/{route}/{id}", null);
 
         // 16:59 UTC là 23:59 giờ Việt Nam.
         factory.Clock.Now = new DateTimeOffset(2026, 11, 24, 16, 59, 0, TimeSpan.Zero);
-        var sent = await Task.WhenAll(Record(learner, bed), Record(learner, bed));
+        var sent = await Task.WhenAll(Record(learner, round), Record(learner, round));
         Assert.All(sent, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
         factory.Clock.Now += TimeSpan.FromMinutes(1);
-        await Record(learner, bed);
+        await Record(learner, round);
         await Record(learner, Guid.NewGuid());
         await Record(learner, Guid.NewGuid());
-        Assert.Equal(HttpStatusCode.NoContent, (await Record(other, bed)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Record(other, round)).StatusCode);
 
         Assert.Equal(
         [
@@ -156,7 +158,7 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
             new HeatmapEntryDto(new DateOnly(2026, 11, 25), 0, 2),
         ], (await learner.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=2"))!);
         Assert.Equal(HttpStatusCode.BadRequest, (await Record(learner, Guid.Empty)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Record(guest, bed)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Record(guest, round)).StatusCode);
     }
 
     [Fact]

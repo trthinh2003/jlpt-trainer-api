@@ -36,7 +36,14 @@ namespace JlptTrainer.Api.Controllers
         [HttpPut("garden-plays/{id:guid}")]
         public async Task<IActionResult> RecordGarden(Guid id, CancellationToken cancellationToken)
         {
-            await mediator.Send(new RecordGardenCommand(id), cancellationToken);
+            await mediator.Send(new RecordGameCommand(id, GameKind.Garden), cancellationToken);
+            return NoContent();
+        }
+
+        [HttpPut("stall-plays/{id:guid}")]
+        public async Task<IActionResult> RecordStall(Guid id, CancellationToken cancellationToken)
+        {
+            await mediator.Send(new RecordGameCommand(id, GameKind.Stall), cancellationToken);
             return NoContent();
         }
 

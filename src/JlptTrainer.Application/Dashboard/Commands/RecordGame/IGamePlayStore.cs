@@ -3,7 +3,8 @@ namespace JlptTrainer.Application.Dashboard.Commands.RecordGame;
 public enum GameKind
 {
     Garden = 0,
-    Duel = 1
+    Duel = 1,
+    Stall = 2
 }
 
 /// Lượt chơi không có phiên trong bảng battles, chỉ dùng để tính ngày học.

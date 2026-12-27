@@ -78,7 +78,7 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
    }
    ```
 
-3. バックエンドのルートから `./scripts/update-database.ps1` を実行して `AddPasswordResetFields` を適用し、API を再起動します。Vue のログイン画面で **Quên mật khẩu?**（パスワードをお忘れですか？）を選び、再設定したい JLPT Trainer アカウントのメールアドレスを入力します。`GmailAddress` は送信用のメールアドレスです。
+3. バックエンドのルートから `./scripts/update-database.ps1` を実行して `AddPasswordResetFields` を適用し、API を再起動します。Vue のログイン画面で **Forgot password?**（パスワードをお忘れですか？）を選び、再設定したい JLPT Trainer アカウントのメールアドレスを入力します。`GmailAddress` は送信用のメールアドレスです。
 
 API は Gmail の SMTP サーバーにポート 587 の STARTTLS で接続します。デプロイ時は `FrontendOrigin` に Vue アプリの HTTPS オリジンを設定し、`PasswordReset__GmailAppPassword` をシークレット管理システムから環境変数として渡します。メールは API プロセス内のメモリキューに入ります。送信前に API が再起動した場合は、再設定リンクをもう一度リクエストできます。[Gmail の SMTP 設定](https://support.google.com/mail/answer/7104828)
 
@@ -144,7 +144,7 @@ UPDATE users SET role = 1 WHERE email = lower('manager@example.com');
 
 `AddAudioLessons` を適用し、API に `media/audio-lessons/*` の読み取り・書き込み・削除権限を付与します。管理者は音声（MP3 または WAV、最大 25 MB）、画像（JPEG、PNG、WebP、最大 5 MB と 2048 × 2048 px）、タイムスタンプ付き LRC と語彙 1〜20 件を登録します。学習者は再生に合わせて歌詞を読み、再生後に語彙を復習リストへ追加できます。
 
-公開前に音声ファイルを選び、LRC を入力して **Xem trước lời** を押すと同期を確認できます。日本語の歌詞を範囲選択して **Gắn vào lời** を押すと、選択済みの語彙を関連付けられます。`POST /api/audio-lessons/preview-lyrics` は JSON の `lyrics` と任意の `vocabIds` を受け取ります。プレビューと公開済みレッスンの再生データには `startMs`、`text`、語彙リンクがある場合は `links` が含まれます。公開中に語彙が同時に削除された場合、API は `409` を返します。
+公開前に音声ファイルを選び、LRC を入力して **Preview lyrics** を押すと同期を確認できます。日本語の歌詞を範囲選択して **Link to lyrics** を押すと、選択済みの語彙を関連付けられます。`POST /api/audio-lessons/preview-lyrics` は JSON の `lyrics` と任意の `vocabIds` を受け取ります。プレビューと公開済みレッスンの再生データには `startMs`、`text`、語彙リンクがある場合は `links` が含まれます。公開中に語彙が同時に削除された場合、API は `409` を返します。
 
 ## ヘルスチェック
 

@@ -868,6 +868,52 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.ToTable("game_plays", (string)null);
                 });
 
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.PathLesson", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer")
+                        .HasColumnName("level");
+
+                    b.Property<string>("LessonId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("lesson_id");
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("completed");
+
+                    b.PrimitiveCollection<int[]>("Missed")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("missed");
+
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<bool>("Recap")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recap");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer")
+                        .HasColumnName("round");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("integer")
+                        .HasColumnName("step");
+
+                    b.HasKey("UserId", "Level", "LessonId")
+                        .HasName("pk_path_lessons");
+
+                    b.ToTable("path_lessons", (string)null);
+                });
+
             modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1011,6 +1057,16 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_game_plays_users_user_id");
+                });
+
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.PathLesson", b =>
+                {
+                    b.HasOne("JlptTrainer.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_path_lessons_users_user_id");
                 });
 
             modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>

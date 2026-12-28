@@ -82,5 +82,5 @@ namespace JlptTrainer.Api.Controllers
 
     public sealed record AddReviewCardsBatchRequest([property: JsonRequired] CardType CardType, Guid[] ReferenceIds);
     public sealed record AddKanjiBatchRequest(Guid[] ReferenceIds);
-    public sealed record SubmitReviewRequest(ReviewGrade Grade, Guid? RequestId = null);
+    public sealed record SubmitReviewRequest([property: JsonRequired] ReviewGrade Grade, Guid? RequestId = null);
 }

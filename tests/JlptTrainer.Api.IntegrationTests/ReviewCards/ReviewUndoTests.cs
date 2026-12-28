@@ -19,6 +19,27 @@ public sealed class ReviewUndoTests(CustomWebApplicationFactory factory) : IClas
     private static readonly DateTimeOffset Due = new(2026, 12, 1, 3, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task MissingGrade_DoesNotChangeTheCardOrConsumeTheRequestId()
+    {
+        using var client = factory.CreateClient();
+        var card = await AddCardAsync(await client.AuthenticateAsync());
+        var requestId = Guid.NewGuid();
+        var before = await FindAsync(card);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Url(card), new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Url(card), new { requestId })).StatusCode);
+        var unchanged = await FindAsync(card);
+        Assert.Equal((before.Version, before.Repetitions, before.IntervalDays, before.NextReviewDate),
+            (unchanged.Version, unchanged.Repetitions, unchanged.IntervalDays, unchanged.NextReviewDate));
+        Assert.Equal(0, await ReviewsTodayAsync(client));
+
+        await GradeAsync(client, card, ReviewGrade.Again, requestId);
+        var reviewed = await FindAsync(card);
+        Assert.Equal((before.Version + 1, 0, 1), (reviewed.Version, reviewed.Repetitions, reviewed.IntervalDays));
+        Assert.Equal(1, await ReviewsTodayAsync(client));
+    }
+
+    [Fact]
     public async Task Undo_RestoresScheduleAndHeatmap_AndIsSafeToRepeat()
     {
         using var client = factory.CreateClient();

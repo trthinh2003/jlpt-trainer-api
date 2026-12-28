@@ -58,6 +58,8 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
 
 ログインした学習者は `POST /api/reviewcards/batch` で `cardType`（語彙は 0、漢字は 1、文法は 2）と同じ種類の教材 ID を 1〜20 件含む `referenceIds` を送信できます。重複を除いた教材 ID は、新規追加の `addedIds`、登録済みの `alreadyAddedIds`、見つからない `missingIds` に分けて返ります。再送しても既存カードの復習予定は保持されます。`POST /api/reviewcards/kanji/batch` では従来どおり `referenceIds` に漢字 ID を指定できます。
 
+`POST /api/reviewcards/{id}/review` には `grade` が必須です。Again の場合も `0` を指定します。省略すると `400` が返り、復習予定は変わりません。
+
 `GET /api/reviewcards/due` では、`cardType`（語彙は 0、漢字は 1、文法は 2）と `level`（1〜5）を任意で指定できます。ログインした学習者の復習期限を迎えたカードを絞り込んでから、既定値が 20 の `maxCards`（1〜100）を適用します。
 
 `GET /api/reviewcards` でログイン中の学習者が保存したカードを取得できます。`cardType`、`level`、`due`、`search`、`pageNumber`、`pageSize` を指定できます。`DELETE /api/reviewcards/{id}` は自分のカードを削除し、復習履歴と共有教材を保持します。
@@ -103,6 +105,8 @@ API は Gmail の SMTP サーバーにポート 587 の STARTTLS で接続しま
 ## 復習リマインダーメール
 
 学習者は時刻（ベトナム時間）を選び、復習予定のカードがある日にメールを受け取れます。上記の Gmail 設定を利用するため、先に `PasswordReset` を有効にし、`ReviewReminder__Enabled=true` を設定して API を再起動してください。初期設定では無効です。
+
+SMTP サーバーが 5xx で宛先を拒否した場合、その日はその宛先への送信を見送ります。サービスのエラーが 3 回続くとその回の処理を終了します。次回は次の宛先から処理し、一時的なエラーがあった宛先にも再送できます。
 
 `GET /api/review-reminder` は `available` と選択した `hour` を返します。`PUT /api/review-reminder` では 0〜23 の `hour`、または停止する場合は `null` を保存します。メールは 1 人につき 1 日 1 通までで、復習予定のカードがある場合にのみ送信します。その時刻に API が停止していても 2 時間以内に復旧すれば送信し、それを過ぎた日は送信しません。メール内のリンクは `POST /api/review-reminder/stop` を呼び出し、ログインせずに停止できます。API は 1 インスタンスで実行し、[Gmail の送信制限](https://support.google.com/mail/answer/22839)を確認してください。
 

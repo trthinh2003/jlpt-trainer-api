@@ -58,6 +58,8 @@ Chạy lại `.\scripts\update-database.ps1` khi repo có migration mới. Scrip
 
 Người học đã đăng nhập có thể gọi `POST /api/reviewcards/batch` với `cardType` (0 cho từ vựng, 1 cho Kanji, 2 cho ngữ pháp) và `referenceIds` chứa từ 1 đến 20 ID cùng loại. Phản hồi trả các ID duy nhất theo `addedIds`, `alreadyAddedIds` và `missingIds`. Gửi lại giữ lịch ôn của thẻ đã có. Route `POST /api/reviewcards/kanji/batch` vẫn nhận riêng danh sách ID Kanji qua `referenceIds`.
 
+`POST /api/reviewcards/{id}/review` bắt buộc có `grade`, kể cả khi chọn `0` (Again). Thiếu trường này, API trả `400` và giữ nguyên lịch ôn.
+
 `GET /api/reviewcards/due` nhận hai bộ lọc tùy chọn `cardType` (0 cho từ vựng, 1 cho Kanji, 2 cho ngữ pháp) và `level` (1 đến 5). API lọc thẻ đến hạn của người đăng nhập trước khi áp dụng `maxCards` (1 đến 100), mặc định là 20.
 
 `GET /api/reviewcards` liệt kê thẻ đã lưu của người đăng nhập, hỗ trợ `cardType`, `level`, `due`, `search`, `pageNumber` và `pageSize`. `DELETE /api/reviewcards/{id}` gỡ thẻ của chủ sở hữu và giữ lịch sử ôn cùng học liệu trong kho.
@@ -103,6 +105,8 @@ Cả hai tắt cho đến khi có thông tin cấu hình, và dùng độc lập
 ## Nhắc ôn qua email
 
 Người học có thể chọn một giờ trong ngày, theo giờ Việt Nam, để nhận email khi có thẻ đến hạn. Tính năng dùng lại cấu hình Gmail ở trên, nên hãy bật `PasswordReset` trước, rồi đặt `ReviewReminder__Enabled=true` và khởi động lại API. Mặc định là tắt.
+
+Nếu SMTP từ chối địa chỉ nhận bằng mã 5xx, hệ thống bỏ qua địa chỉ đó trong phần còn lại của ngày. Sau ba lỗi dịch vụ liên tiếp, hệ thống dừng lượt gửi. Lượt sau bắt đầu từ người kế tiếp và có thể thử lại các thư gặp lỗi tạm thời.
 
 `GET /api/review-reminder` trả `available` và `hour` đã chọn. `PUT /api/review-reminder` lưu `hour` từ 0 đến 23, hoặc `null` để tắt. Mỗi người nhận tối đa một email mỗi ngày và chỉ khi có thẻ đến hạn. Nếu API ngừng đúng giờ đó, email vẫn được gửi trong hai giờ kế tiếp, quá mốc này thì bỏ qua ngày đó. Mỗi email có link gọi `POST /api/review-reminder/stop` để tắt nhắc mà không cần đăng nhập. Chỉ chạy một tiến trình API và lưu ý [giới hạn gửi của Gmail](https://support.google.com/mail/answer/22839).
 

@@ -58,6 +58,8 @@ Run `./scripts/update-database.ps1` whenever there are new migrations. The scrip
 
 Signed-in learners can send `POST /api/reviewcards/batch` with `cardType` (0 for vocabulary, 1 for Kanji, 2 for grammar) and `referenceIds`, an array of 1 to 20 IDs from that catalog. The response groups the unique reference IDs into `addedIds`, `alreadyAddedIds`, and `missingIds`. Retrying preserves the schedule of each existing card. `POST /api/reviewcards/kanji/batch` also accepts Kanji IDs with the original `referenceIds` request body.
 
+`POST /api/reviewcards/{id}/review` requires `grade`, including an explicit `0` for Again. Omitting it returns `400` and leaves the schedule unchanged.
+
 `GET /api/reviewcards/due` accepts optional `cardType` (0 for vocabulary, 1 for Kanji, 2 for grammar) and `level` (1 to 5). It filters the signed-in learner's due cards before applying `maxCards` (1 to 100), which defaults to 20.
 
 `GET /api/reviewcards` lists the signed-in learner's saved cards. It accepts `cardType`, `level`, `due`, `search`, `pageNumber` and `pageSize`. `DELETE /api/reviewcards/{id}` removes an owned card and preserves its review history and the shared material.
@@ -103,6 +105,8 @@ Both are off until you add credentials, and each works without the other.
 ## Review reminders by email
 
 Learners can choose an hour of the day, in Vietnam time, to receive an email when review cards are due. The feature reuses the Gmail settings above, so turn on `PasswordReset` first, then set `ReviewReminder__Enabled=true` and restart the API. It is off by default.
+
+If SMTP rejects a recipient with a 5xx reply, the worker skips that address for the rest of the day. Three consecutive service failures end the batch. The next run starts with the next recipient and can retry temporary failures.
 
 `GET /api/review-reminder` returns `available` and the chosen `hour`. `PUT /api/review-reminder` saves an `hour` from 0 to 23, or `null` to turn reminders off. Each learner receives at most one email a day, and only when cards are due. If the API is down at that hour, it still sends within the next two hours and skips the day after that. Each email has a link that calls `POST /api/review-reminder/stop` to turn reminders off without signing in. Run a single API instance and check your [Gmail sending limits](https://support.google.com/mail/answer/22839).
 

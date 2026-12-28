@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Application.ReviewReminders;
 using MediatR;
@@ -20,10 +21,10 @@ internal sealed class GmailReviewReminderEmailSender(GmailClient gmail, IOptions
 {
     public bool Enabled => options.Value.Enabled;
 
-    public Task SendAsync(ReviewReminderEmail message, CancellationToken cancellationToken)
+    public async Task SendAsync(ReviewReminderEmail message, CancellationToken cancellationToken)
     {
         var stopLink = gmail.LinkTo($"/reminder-off#token={message.StopToken}");
-        return gmail.SendAsync(message.Email, $"Bạn có {message.DueCards} thẻ đến hạn ôn", $"""
+        var body = $"""
             Chào bạn,
 
             Hôm nay bạn có {message.DueCards} thẻ đến hạn ôn trong JLPT Trainer.
@@ -32,7 +33,15 @@ internal sealed class GmailReviewReminderEmailSender(GmailClient gmail, IOptions
 
             Bạn nhận email này vì tài khoản dùng địa chỉ của bạn đã bật nhắc ôn. Tắt nhắc, không cần đăng nhập:
             {stopLink}
-            """, cancellationToken, stopLink);
+            """;
+        try
+        {
+            await gmail.SendAsync(message.Email, $"Bạn có {message.DueCards} thẻ đến hạn ôn", body, cancellationToken, stopLink);
+        }
+        catch (SmtpFailedRecipientException exception) when ((int)exception.StatusCode is >= 500 and < 600)
+        {
+            throw new ReminderRecipientRejectedException(exception);
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using JlptTrainer.Application.Common.Behaviors;
+using JlptTrainer.Application.ReviewReminders;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
@@ -18,6 +19,7 @@ namespace JlptTrainer.Application
             });
 
             services.AddValidatorsFromAssembly(assembly);
+            services.AddSingleton<ReviewReminderCursor>();
 
             return services;
         }

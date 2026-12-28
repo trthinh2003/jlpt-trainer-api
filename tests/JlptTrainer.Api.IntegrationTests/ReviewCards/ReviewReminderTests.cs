@@ -11,6 +11,7 @@ using JlptTrainer.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JlptTrainer.Api.IntegrationTests.ReviewCards;
@@ -91,6 +92,53 @@ public sealed class ReviewReminderTests(ReminderFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Reminder_ContinuesPastRejectedRecipients_AndResumesAfterServiceErrors()
+    {
+        var addresses = new List<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            using var client = factory.CreateClient();
+            addresses.Add((await SignUpAsync(client, dueCards: 1, hour: 5)).Email);
+        }
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var cursor = scope.ServiceProvider.GetRequiredService<ReviewReminderCursor>();
+        var users = await db.Users.Where(user => addresses.Contains(user.Email)).OrderBy(user => user.Id)
+            .Select(user => new { user.Id, user.Email }).ToListAsync();
+        var last = (users[3].Id, users[3].Email);
+        cursor.After = null;
+        try
+        {
+            factory.Mail.Rejected.UnionWith(users.Take(3).Select(user => user.Email));
+            await RunAt(22, 0); // 05:00 giờ Việt Nam hôm sau.
+            Assert.Single(factory.Mail.To(last));
+
+            factory.Mail.Rejected.Clear();
+            factory.Mail.Unreachable.UnionWith(users.Take(3).Select(user => user.Email));
+            cursor.After = null;
+            await RunAt(22, 0, day: 6);
+            Assert.Equal(users[2].Id, cursor.After);
+            await RunAt(22, 10, day: 6);
+            Assert.Equal(2, factory.Mail.To(last).Count);
+            factory.Mail.Unreachable.Clear();
+            factory.Mail.Rejected.UnionWith(users.Take(3).Select(user => user.Email));
+            await RunAt(22, 20, day: 6);
+            Assert.Equal(2, factory.Mail.To(last).Count);
+            factory.Mail.Rejected.Clear();
+            await RunAt(22, 30, day: 6);
+            foreach (var user in users.Take(3)) Assert.Empty(factory.Mail.To((user.Id, user.Email)));
+            await RunAt(22, 0, day: 7);
+            foreach (var user in users.Take(3)) Assert.Single(factory.Mail.To((user.Id, user.Email)));
+        }
+        finally
+        {
+            cursor.After = null;
+            factory.Mail.Rejected.Clear();
+            factory.Mail.Unreachable.Clear();
+        }
+    }
+
+    [Fact]
     public async Task StopLink_TurnsTheReminderOffWithoutSigningIn()
     {
         using var client = factory.CreateClient();
@@ -156,10 +204,13 @@ public sealed class ReminderFactory : CustomWebApplicationFactory
         private readonly ConcurrentQueue<ReviewReminderEmail> _sent = new();
         public bool Enabled { get; set; } = true;
         public string? FailingAddress { get; set; }
+        public HashSet<string> Rejected { get; } = [];
+        public HashSet<string> Unreachable { get; } = [];
 
         public Task SendAsync(ReviewReminderEmail message, CancellationToken cancellationToken)
         {
-            if (message.Email == FailingAddress) throw new IOException("offline");
+            if (Unreachable.Contains(message.Email) || message.Email == FailingAddress) throw new IOException("offline");
+            if (Rejected.Contains(message.Email)) throw new ReminderRecipientRejectedException(new IOException());
             _sent.Enqueue(message);
             return Task.CompletedTask;
         }

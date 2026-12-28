@@ -13,8 +13,8 @@ public sealed class SavePathProgressValidator : AbstractValidator<SavePathProgre
 
     public SavePathProgressValidator()
     {
-        RuleFor(command => command.Level).Must(level => level is JlptLevel.N5 or JlptLevel.N4 or JlptLevel.N3)
-            .WithMessage("Lộ trình có cấp N5, N4 và N3.");
+        RuleFor(command => command.Level).Must(level => level is JlptLevel.N5 or JlptLevel.N4 or JlptLevel.N3 or JlptLevel.N2)
+            .WithMessage("Lộ trình có cấp N5, N4, N3 và N2.");
         RuleFor(command => command.Lessons).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Cần ít nhất một buổi học.")
             .Must(lessons => lessons.Count <= MaxLessons).WithMessage($"Mỗi lần gửi tối đa {MaxLessons} buổi học.")

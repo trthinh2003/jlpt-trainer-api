@@ -91,6 +91,25 @@ public sealed class PathProgressEndpointsTests(ClockWebApplicationFactory factor
     }
 
     [Fact]
+    public async Task N2_HasItsOwnProgressAndKeepsTheFurthestStep()
+    {
+        using var learner = factory.CreateClient();
+        using var other = factory.CreateClient();
+        await learner.AuthenticateAsync();
+        await other.AuthenticateAsync();
+        await Save(learner, JlptLevel.N3, "while", Lesson("while", 2));
+        await Save(learner, JlptLevel.N2, "eventDesk", Lesson("eventDesk", 4, [1]));
+        await Save(learner, JlptLevel.N2, "eventDesk", Lesson("eventDesk", 2));
+
+        var paths = await Load(learner);
+        var n2 = Assert.Single(paths, path => path.Level == JlptLevel.N2);
+        Assert.Equal("eventDesk", n2.Active);
+        Assert.Equivalent(Lesson("eventDesk", 4, [1]), Assert.Single(n2.Lessons), strict: true);
+        Assert.Equal("while", Assert.Single(paths, path => path.Level == JlptLevel.N3).Active);
+        Assert.Empty(await Load(other));
+    }
+
+    [Fact]
     public async Task InvalidProgress_IsRejectedWithoutSavingTheRest()
     {
         using var learner = factory.CreateClient();
@@ -119,7 +138,7 @@ public sealed class PathProgressEndpointsTests(ClockWebApplicationFactory factor
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await Send(learner, JlptLevel.N5, "k", lessons)).StatusCode);
         }
-        Assert.Equal(HttpStatusCode.BadRequest, (await Send(learner, JlptLevel.N2, "k", valid)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(learner, JlptLevel.N1, "k", valid)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await learner.PutAsJsonAsync($"{Route}/5", new { active = "k" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await learner.PutAsJsonAsync($"{Route}/5", new { active = "k", lessons = new LessonProgress?[] { valid, null } })).StatusCode);

@@ -4,8 +4,12 @@ using JlptTrainer.Domain.Enums;
 
 namespace JlptTrainer.Application.Battles.Duels;
 
-internal sealed class DuelRoom(string code, Guid owner, JlptLevel level, BattleQuestion[] deck, DateTimeOffset created)
+internal sealed class DuelRoom(string code, Guid owner, JlptLevel level, BattleQuestion[] deck, int? limitSeconds,
+    DateTimeOffset created)
 {
+    // Closes an untimed room when both players stay connected but stop answering.
+    private static readonly TimeSpan Longest = TimeSpan.FromMinutes(30);
+
     private sealed class Player(Guid id, BattleQuestion[] questions, DateTimeOffset now)
     {
         public readonly Battle Run = new() { UserId = id, Questions = questions, ExpiresAt = DateTimeOffset.MaxValue };
@@ -21,6 +25,7 @@ internal sealed class DuelRoom(string code, Guid owner, JlptLevel level, BattleQ
     private Player? guest;
     private string phase = "waiting";
     private DateTimeOffset deadline = created.AddMinutes(5);
+    private DateTimeOffset started;
     private Guid? winner;
 
     public bool Contains(Guid user) => user == owner || guest?.Run.UserId == user;
@@ -59,7 +64,8 @@ internal sealed class DuelRoom(string code, Guid owner, JlptLevel level, BattleQ
         if (phase == "countdown" && now >= deadline)
         {
             phase = "playing";
-            deadline = deadline.AddMinutes(1);
+            started = deadline;
+            deadline += limitSeconds is { } limit ? TimeSpan.FromSeconds(limit) : Longest;
             Sequence++;
         }
         if (phase != "playing") return;
@@ -116,9 +122,11 @@ internal sealed class DuelRoom(string code, Guid owner, JlptLevel level, BattleQ
         var run = me.Run;
         var result = phase != "finished" ? phase : winner == null ? "draw" : winner == run.UserId ? "won" : "lost";
         var q = phase == "playing" ? run.Questions[run.Version] : null;
-        return new(code, level, Sequence, result, RemoveAt.HasValue ? 0 : (int)Math.Ceiling((deadline - now).TotalMilliseconds),
+        int? remaining = RemoveAt.HasValue ? 0 : phase == "playing" && limitSeconds == null ? null
+            : (int)Math.Ceiling((deadline - now).TotalMilliseconds);
+        return new(code, level, Sequence, result, limitSeconds, remaining,
             me.Ready, other != null, other?.Ready ?? false, [me.Hp(other), other?.Hp(me) ?? 100], run.Combo,
             run.Version, run.Version == 0 ? null : run.Combo > 0, q == null ? null : new(q.Id, q.Prompt, q.Choices),
-            RemoveAt.HasValue ? AnswerDto.From(run, deadline.AddMinutes(-1)) : null);
+            RemoveAt.HasValue ? AnswerDto.From(run, started) : null);
     }
 }

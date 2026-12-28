@@ -8,11 +8,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JlptTrainer.Application.Battles;
 
-public record StartBattle(JlptLevel Level, bool DueOnly = false) : IRequest<BattleDto>;
+/// <summary>LimitSeconds null: đấu tới khi có người hết HP.</summary>
+public record StartBattle(JlptLevel Level, bool DueOnly = false, int? LimitSeconds = 60) : IRequest<BattleDto>;
 
 public sealed class StartBattleValidator : AbstractValidator<StartBattle>
 {
-    public StartBattleValidator() => RuleFor(x => x.Level).Must(x => x is JlptLevel.N5 or JlptLevel.N4 or JlptLevel.N3);
+    public StartBattleValidator()
+    {
+        RuleFor(x => x.Level).Must(x => x is JlptLevel.N5 or JlptLevel.N4 or JlptLevel.N3);
+        RuleFor(x => x.LimitSeconds).InclusiveBetween(30, 600);
+    }
 }
 
 public sealed class StartBattleHandler(IApplicationDbContext db, ICurrentUserService user, TimeProvider clock)
@@ -23,7 +28,8 @@ public sealed class StartBattleHandler(IApplicationDbContext db, ICurrentUserSer
         var questions = await BattleDeck.Draw(db, user.UserId, clock.GetUtcNow(), request, ct);
         var now = clock.GetUtcNow();
         var battle = new Battle { UserId = user.UserId, Level = request.Level, DueOnly = request.DueOnly, Questions = questions,
-            StartedAt = now, ExpiresAt = now.AddMinutes(1) };
+            StartedAt = now,
+            ExpiresAt = request.LimitSeconds is { } limit ? now.AddSeconds(limit) : DateTimeOffset.MaxValue };
         db.Battles.Add(battle);
         await db.SaveChangesAsync(ct);
         return BattleDto.From(battle, clock.GetUtcNow());

@@ -7,10 +7,10 @@ public class BattleTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
 
-    private static Battle CreateBattle(int count = 14) => new()
+    private static Battle CreateBattle(int count = 14, DateTimeOffset? expires = null) => new()
     {
         StartedAt = Start,
-        ExpiresAt = Start.AddMinutes(1),
+        ExpiresAt = expires ?? Start.AddMinutes(1),
         Questions = Enumerable.Range(0, count).Select(i =>
             new BattleQuestion(Guid.NewGuid(), Guid.NewGuid(), $"q{i}", ["a", "b", "c", "d"], i % 4)).ToArray()
     };
@@ -90,5 +90,22 @@ public class BattleTests
         battle.TryPlay(Guid.NewGuid(), question.Id, 0, Start).Should().BeFalse();
         battle.Version.Should().Be(1);
         battle.Moves.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void BattleWithoutLimit_LastsUntilSomeoneFalls()
+    {
+        for (var pattern = 0; pattern < 1 << 14; pattern++)
+        {
+            var battle = CreateBattle(expires: DateTimeOffset.MaxValue);
+            battle.LimitSeconds.Should().BeNull();
+            for (var i = 0; battle.Phase(Start.AddYears(1)) == "playing"; i++)
+            {
+                var question = battle.Questions[i];
+                var choice = (pattern >> i & 1) == 0 ? question.Correct : (question.Correct + 1) % 4;
+                battle.TryPlay(Guid.NewGuid(), question.Id, choice, Start.AddDays(i));
+            }
+            if (battle.Phase(Start) is not ("won" or "lost")) Assert.Fail($"Nobody fell for pattern {pattern}.");
+        }
     }
 }

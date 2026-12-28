@@ -20,6 +20,8 @@ public sealed class Battle
     public int EnemyHp { get; private set; } = 100;
     public int Combo { get; private set; }
     public int RulesVersion { get; init; } = 1;
+    public int? LimitSeconds =>
+        ExpiresAt == DateTimeOffset.MaxValue ? null : (int)Math.Round((ExpiresAt - StartedAt).TotalSeconds);
 
     public string Phase(DateTimeOffset now) =>
         EnemyHp == 0 ? "won" : PlayerHp == 0 ? "lost" :

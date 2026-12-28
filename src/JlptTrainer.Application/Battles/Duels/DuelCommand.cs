@@ -9,9 +9,10 @@ using Microsoft.Extensions.Logging;
 namespace JlptTrainer.Application.Battles.Duels;
 
 public record DuelCommand(string Action, string? Code = null, JlptLevel? Level = null,
-    Guid? QuestionId = null, int? ChoiceId = null, Guid? RequestId = null) : IRequest<DuelUpdate>;
+    Guid? QuestionId = null, int? ChoiceId = null, Guid? RequestId = null,
+    int? LimitSeconds = 60) : IRequest<DuelUpdate>;
 
-public record DuelView(string Code, JlptLevel Level, int Sequence, string Phase, int RemainingMs,
+public record DuelView(string Code, JlptLevel Level, int Sequence, string Phase, int? LimitSeconds, int? RemainingMs,
     bool Ready, bool OpponentJoined, bool OpponentReady, int[] Health, int Combo, int Turns,
     bool? LastRight, QuestionDto? Question, AnswerDto[]? Answers);
 public record DuelUpdate(DuelView Mine, Guid? OtherId, DuelView? Other);
@@ -23,6 +24,7 @@ public sealed class DuelValidator : AbstractValidator<DuelCommand>
         RuleFor(x => x.Action).Must(a => a is "create" or "join" or "ready" or "answer" or "sync" or "leave");
         RuleFor(x => x.Level).Must(l => l is JlptLevel.N5 or JlptLevel.N4 or JlptLevel.N3)
             .When(x => x.Action == "create");
+        RuleFor(x => x.LimitSeconds).InclusiveBetween(30, 600);
         RuleFor(x => x.Code).NotEmpty().Matches("^[A-Z2-9]{6}$").Unless(x => x.Action == "create");
         When(x => x.Action == "answer", () =>
         {
@@ -48,7 +50,7 @@ public sealed class DuelHandler(DuelRooms rooms, IApplicationDbContext db, IGame
 
         var level = request.Level!.Value;
         var deck = await BattleDeck.Draw(db, id, clock.GetUtcNow(), new(level), ct);
-        return rooms.Create(id, level, deck);
+        return rooms.Create(id, level, deck, request.LimitSeconds);
     }
 
     // Câu đầu của mỗi người có mã riêng nên dùng làm mã lượt chơi.

@@ -20,6 +20,7 @@ public sealed class SwaggerSchemaTests(CustomWebApplicationFactory factory) : IC
         Assert.False(vocab.Properties["word"].Nullable);
         Assert.True(vocab.Properties["exampleSentence"].Nullable);
         Assert.True(_schemas["BattleDto"].Properties["question"].Nullable);
+        Assert.True(_schemas["BattleDto"].Properties["remainingMs"].Nullable);
     }
 
     [Fact]

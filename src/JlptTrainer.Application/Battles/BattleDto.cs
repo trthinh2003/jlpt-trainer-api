@@ -21,15 +21,16 @@ public record AnswerDto(string Prompt, string Meaning, string Choice, bool Right
 }
 
 public record BattleDto(Guid Id, JlptLevel Level, bool DueOnly, string Phase, DateTimeOffset StartedAt,
-    int RemainingMs, int[] Health, int Combo, QuestionDto? Question, AnswerDto[] Answers)
+    int? LimitSeconds, int? RemainingMs, int[] Health, int Combo, QuestionDto? Question, AnswerDto[] Answers)
 {
     public static BattleDto From(Battle battle, DateTimeOffset now)
     {
         var phase = battle.Phase(now);
         var end = phase is "won" or "lost" or "completed" ? battle.Moves[^1].At : now;
         var current = phase == "playing" ? battle.Questions[battle.Version] : null;
-        return new(battle.Id, battle.Level, battle.DueOnly, phase, battle.StartedAt,
-            Math.Clamp((int)Math.Ceiling(Math.Max(0, (battle.ExpiresAt - end).TotalMilliseconds)), 0, 60000),
+        var limit = battle.LimitSeconds;
+        return new(battle.Id, battle.Level, battle.DueOnly, phase, battle.StartedAt, limit,
+            limit * 1000 is { } full ? (int)Math.Clamp(Math.Ceiling((battle.ExpiresAt - end).TotalMilliseconds), 0, full) : null,
             [battle.PlayerHp, battle.EnemyHp], battle.Combo,
             current == null ? null : new(current.Id, current.Prompt, current.Choices), AnswerDto.From(battle, battle.StartedAt));
     }

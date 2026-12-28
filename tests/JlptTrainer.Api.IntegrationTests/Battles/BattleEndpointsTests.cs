@@ -82,9 +82,10 @@ public sealed class BattleEndpointsTests(ClockWebApplicationFactory factory) : I
             { Level = JlptLevel.N5, Word = $"語{i}", Reading = $"ご{i}", Meaning = $"nghĩa{i}" }).ToArray();
         db.Vocabs.AddRange(words);
         await db.SaveChangesAsync();
-        async Task<BattleDto> Start()
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(url, new { level = 5, limitSeconds = 5 })).StatusCode);
+        async Task<BattleDto> Start(object? request = null)
         {
-            using var response = await client.PostAsJsonAsync(url, new { level = 5 });
+            using var response = await client.PostAsJsonAsync(url, request ?? new { level = 5 });
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             Assert.DoesNotContain("correct", await response.Content.ReadAsStringAsync());
             return (await response.Content.ReadFromJsonAsync<BattleDto>())!;
@@ -92,6 +93,8 @@ public sealed class BattleEndpointsTests(ClockWebApplicationFactory factory) : I
         var battle = await Start();
         var timed = await Start();
         var race = await Start();
+        var endless = await Start(new { level = 5, limitSeconds = (int?)null });
+        Assert.Equal((60, (int?)null), (timed.LimitSeconds, endless.LimitSeconds));
         var competing = await Task.WhenAll(Enumerable.Range(0, 2).Select(index =>
             client.PostAsJsonAsync($"{url}/{race.Id}/answers",
                 new { questionId = race.Question!.Id, choiceId = index, requestId = Guid.NewGuid() })));
@@ -130,7 +133,9 @@ public sealed class BattleEndpointsTests(ClockWebApplicationFactory factory) : I
         var expired = (await late.Content.ReadFromJsonAsync<BattleDto>())!;
         Assert.Equal("timeout", expired.Phase);
         Assert.Empty(expired.Answers);
-        Assert.Equal(3, (await client.GetFromJsonAsync<BattleDto[]>(url))!.Length);
+        Assert.Equal(4, (await client.GetFromJsonAsync<BattleDto[]>(url))!.Length);
+        endless = (await client.GetFromJsonAsync<BattleDto>($"{url}/{endless.Id}"))!;
+        Assert.Equal(("playing", (int?)null, (int?)null), (endless.Phase, endless.LimitSeconds, endless.RemainingMs));
         Assert.Equal("won", (await client.GetFromJsonAsync<BattleDto>(path))!.Phase);
     }
 }

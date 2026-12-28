@@ -22,7 +22,7 @@ public sealed class DuelRooms(TimeProvider clock)
         }
     }
 
-    public DuelUpdate Create(Guid user, JlptLevel level, BattleQuestion[] deck)
+    public DuelUpdate Create(Guid user, JlptLevel level, BattleQuestion[] deck, int? limitSeconds = 60)
     {
         lock (gate)
         {
@@ -32,7 +32,7 @@ public sealed class DuelRooms(TimeProvider clock)
             string code;
             do code = RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
             while (rooms.ContainsKey(code));
-            var room = new DuelRoom(code, user, level, deck, now);
+            var room = new DuelRoom(code, user, level, deck, limitSeconds, now);
             rooms.Add(code, room);
             return room.Update(user, now, false);
         }

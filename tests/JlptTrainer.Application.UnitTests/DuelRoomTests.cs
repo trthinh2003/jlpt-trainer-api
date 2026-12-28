@@ -247,6 +247,35 @@ public class DuelRoomTests
     }
 
     [Theory]
+    [InlineData(null, 30 * 60)]
+    [InlineData(120, 120)]
+    public void ChosenLimit_DecidesWhenTheRoomComparesHp(int? limit, int seconds)
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var code = rooms.Create(a, JlptLevel.N5, Deck(), limit).Mine.Code;
+        rooms.Apply(b, new("join", code));
+        rooms.Apply(a, new("ready", code));
+        Assert.Equal(3000, rooms.Apply(b, new("ready", code)).Mine.RemainingMs);
+        clock.Now = clock.Now.AddSeconds(3);
+        DuelView Sync(Guid id) => rooms.Apply(id, new("sync", code)).Mine;
+        var q = Sync(a).Question!;
+        rooms.Apply(a, new("answer", code, null, q.Id, Array.IndexOf(q.Choices, "yes"), Guid.NewGuid()));
+        for (var i = 0; i < seconds / 5; i++)
+        {
+            var view = Sync(a);
+            Assert.Equal("playing", view.Phase);
+            Assert.Equal(limit, view.LimitSeconds);
+            Assert.Equal(limit == null ? null : (seconds - i * 5) * 1000, view.RemainingMs);
+            Sync(b);
+            clock.Now = clock.Now.AddSeconds(5);
+        }
+        Assert.Equal("won", Sync(a).Phase);
+        Assert.Equal("lost", Sync(b).Phase);
+        Assert.Equal(0, Assert.Single(Sync(a).Answers!).ResponseMs);
+    }
+
+    [Theory]
     [InlineData(5)]
     [InlineData(15)]
     [InlineData(30)]

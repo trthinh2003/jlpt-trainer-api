@@ -8,11 +8,11 @@ Giao diện học nằm ở repo [Vue frontend](https://github.com/trthinh2003/j
 
 ## Kotoba Battle
 
-<img src="docs/screenshots/battle.jpg" width="480" alt="Đấu đơn với dữ liệu mẫu trên giao diện Vue">
+<img src="docs/screenshots/vi/battle.jpg" width="480" alt="Đấu đơn với dữ liệu mẫu trên giao diện Vue">
 
-API chấm các trận đấu từ vựng 60 giây ở cấp N5, N4 và N3. Dùng script bên dưới để áp hai migration `AddBattles` và `AddBattleDueMode`. Các API Battle yêu cầu bearer token.
+API chấm các trận đấu từ vựng ở cấp N5, N4 và N3. Trận kéo dài tới khi một bên ngã, hoặc hết thời gian người chơi tự chọn. Dùng script bên dưới để áp hai migration `AddBattles` và `AddBattleDueMode`. Các API Battle yêu cầu bearer token.
 
-- **Đấu đơn** — Gửi `POST /api/battles` với `{"level":5,"dueOnly":false}` để bắt đầu. Đặt `dueOnly` thành true để luyện bằng thẻ đến hạn. `GET /api/battles` trả lịch sử cá nhân. Trả lời trong trận giữ nguyên lịch ôn.
+- **Đấu đơn** — Gửi `POST /api/battles` với `{"level":5,"dueOnly":false,"limitSeconds":null}` để bắt đầu. `limitSeconds` nhận từ 30 đến 600, `null` là không giới hạn thời gian. Đặt `dueOnly` thành true để luyện bằng thẻ đến hạn. `GET /api/battles` trả lịch sử cá nhân. Trả lời trong trận giữ nguyên lịch ôn.
 - **Đấu bạn bè** — `POST /api/duels` xử lý thao tác trong phòng. SignalR gửi cập nhật bằng Long Polling tại `/api/duels/live`. Môi trường Development mặc định cho phép tạo và vào phòng. Ở môi trường khác, đặt `Battle__AllowNewDuels=true` để bật. Khi phòng kết thúc, `answers` chứa các câu trả lời của chính người gọi để xem lại. Phòng nằm trong bộ nhớ của một tiến trình API và mất khi khởi động lại.
 
 Xem [ghi công và giấy phép](THIRD-PARTY-NOTICES.md) để tra các gói NuGet, nguồn dữ liệu từ điển và điều kiện dùng ClosedXML, QuestPDF Community.

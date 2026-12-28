@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Text.RegularExpressions;
 using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Application.ReviewReminders;
 using MediatR;
@@ -16,6 +17,18 @@ public sealed class ReviewReminderMailSettings
     public bool Enabled { get; set; }
 }
 
+public static partial class GmailRecipientErrors
+{
+    // Gmail dùng 550 cả khi địa chỉ không tồn tại (5.1.1) lẫn khi hết hạn mức gửi (5.4.5).
+    // SmtpFailedRecipientException chỉ giữ mã chi tiết trong thông báo của máy chủ.
+    [GeneratedRegex(@"\b[245]\.\d{1,3}\.\d{1,3}\b")]
+    private static partial Regex EnhancedStatusCode();
+
+    public static bool IsRecipientRejection(SmtpFailedRecipientException error) =>
+        (int)error.StatusCode is >= 500 and < 600 &&
+        EnhancedStatusCode().Match(error.Message).Value is "5.1.1" or "5.1.2" or "5.1.3" or "5.1.6" or "5.2.1" or "5.2.2";
+}
+
 internal sealed class GmailReviewReminderEmailSender(GmailClient gmail, IOptions<ReviewReminderMailSettings> options)
     : IReviewReminderEmailSender
 {
@@ -23,6 +36,9 @@ internal sealed class GmailReviewReminderEmailSender(GmailClient gmail, IOptions
 
     public async Task SendAsync(ReviewReminderEmail message, CancellationToken cancellationToken)
     {
+        if (!MailAddress.TryCreate(message.Email, out _))
+            throw new ReminderRecipientRejectedException(new FormatException("Invalid reminder recipient."));
+
         var stopLink = gmail.LinkTo($"/reminder-off#token={message.StopToken}");
         var body = $"""
             Chào bạn,
@@ -38,7 +54,7 @@ internal sealed class GmailReviewReminderEmailSender(GmailClient gmail, IOptions
         {
             await gmail.SendAsync(message.Email, $"Bạn có {message.DueCards} thẻ đến hạn ôn", body, cancellationToken, stopLink);
         }
-        catch (SmtpFailedRecipientException exception) when ((int)exception.StatusCode is >= 500 and < 600)
+        catch (SmtpFailedRecipientException exception) when (GmailRecipientErrors.IsRecipientRejection(exception))
         {
             throw new ReminderRecipientRejectedException(exception);
         }

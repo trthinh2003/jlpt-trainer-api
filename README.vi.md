@@ -106,7 +106,7 @@ Cả hai tắt cho đến khi có thông tin cấu hình, và dùng độc lập
 
 Người học có thể chọn một giờ trong ngày, theo giờ Việt Nam, để nhận email khi có thẻ đến hạn. Tính năng dùng lại cấu hình Gmail ở trên, nên hãy bật `PasswordReset` trước, rồi đặt `ReviewReminder__Enabled=true` và khởi động lại API. Mặc định là tắt.
 
-Nếu SMTP từ chối địa chỉ nhận bằng mã 5xx, hệ thống bỏ qua địa chỉ đó trong phần còn lại của ngày. Sau ba lỗi dịch vụ liên tiếp, hệ thống dừng lượt gửi. Lượt sau bắt đầu từ người kế tiếp và có thể thử lại các thư gặp lỗi tạm thời.
+Hệ thống bỏ qua địa chỉ sai định dạng hoặc hộp thư bị từ chối (ví dụ `550 5.1.1`) trong phần còn lại của ngày. Hết hạn mức gửi (`550 5.4.5`) và phản hồi không xác định được tính là lỗi dịch vụ. Sau ba lỗi dịch vụ liên tiếp, hệ thống dừng lượt gửi. Lượt sau bắt đầu từ người kế tiếp và có thể thử lại các thư gặp lỗi tạm thời.
 
 `GET /api/review-reminder` trả `available` và `hour` đã chọn. `PUT /api/review-reminder` lưu `hour` từ 0 đến 23, hoặc `null` để tắt. Mỗi người nhận tối đa một email mỗi ngày và chỉ khi có thẻ đến hạn. Nếu API ngừng đúng giờ đó, email vẫn được gửi trong hai giờ kế tiếp, quá mốc này thì bỏ qua ngày đó. Mỗi email có link gọi `POST /api/review-reminder/stop` để tắt nhắc mà không cần đăng nhập. Chỉ chạy một tiến trình API và lưu ý [giới hạn gửi của Gmail](https://support.google.com/mail/answer/22839).
 

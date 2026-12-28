@@ -106,7 +106,7 @@ Both are off until you add credentials, and each works without the other.
 
 Learners can choose an hour of the day, in Vietnam time, to receive an email when review cards are due. The feature reuses the Gmail settings above, so turn on `PasswordReset` first, then set `ReviewReminder__Enabled=true` and restart the API. It is off by default.
 
-If SMTP rejects a recipient with a 5xx reply, the worker skips that address for the rest of the day. Three consecutive service failures end the batch. The next run starts with the next recipient and can retry temporary failures.
+The worker skips an invalid address or a rejected mailbox (for example, `550 5.1.1`) for the rest of the day. Sending limits (`550 5.4.5`) and unrecognized replies count as service failures. Three consecutive service failures end the batch. The next run starts with the next recipient and can retry temporary failures.
 
 `GET /api/review-reminder` returns `available` and the chosen `hour`. `PUT /api/review-reminder` saves an `hour` from 0 to 23, or `null` to turn reminders off. Each learner receives at most one email a day, and only when cards are due. If the API is down at that hour, it still sends within the next two hours and skips the day after that. Each email has a link that calls `POST /api/review-reminder/stop` to turn reminders off without signing in. Run a single API instance and check your [Gmail sending limits](https://support.google.com/mail/answer/22839).
 

@@ -28,6 +28,7 @@ public sealed class SwaggerSchemaTests(CustomWebApplicationFactory factory) : IC
     {
         Assert.Equal(["level", "meaning", "reading", "word"], _schemas["CreateVocabCommand"].Required.Order());
         Assert.Equal(["action"], _schemas["DuelCommand"].Required);
+        Assert.Equal(["grade"], _schemas["SubmitReviewRequest"].Required);
         Assert.True(_schemas["SubmitAttemptRequest"].Properties["selectedChoices"].Items.Nullable);
     }
 

@@ -6,9 +6,11 @@ An ASP.NET Core API for studying Japanese at JLPT levels N5–N1. It provides vo
 
 The learner interface lives in the companion [Vue frontend](https://github.com/trthinh2003/jlpt-trainer-fe-vue/blob/master/README.md).
 
-## Kotoba Battle
+| Path | Vocabulary | Grammar |
+| :---: | :---: | :---: |
+| [![N5 path in the Vue client](docs/screenshots/path-n5.jpg)](docs/screenshots/path-n5.jpg) | [![Vocabulary catalog in the Vue client](docs/screenshots/vocabulary.jpg)](docs/screenshots/vocabulary.jpg) | [![Grammar catalog in the Vue client](docs/screenshots/grammar.jpg)](docs/screenshots/grammar.jpg) |
 
-<img src="docs/screenshots/battle.jpg" width="480" alt="Solo practice in the Vue client with sample vocabulary">
+## Kotoba Battle
 
 The API scores vocabulary rounds for N5, N4 and N3. A round lasts until one side falls, or until the time limit the player picked. Apply `AddBattles` and `AddBattleDueMode` with the migration script below. All battle endpoints require a bearer token.
 

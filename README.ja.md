@@ -6,9 +6,11 @@ JLPT N5〜N1 の学習を支援する ASP.NET Core API です。語彙・漢字�
 
 学習画面は別リポジトリの [Vue フロントエンド](https://github.com/trthinh2003/jlpt-trainer-fe-vue/blob/master/README.ja.md)にあります。
 
-## Kotoba Battle
+| コース | 語彙 | 文法 |
+| :---: | :---: | :---: |
+| [![Vue 版の N5 コース](docs/screenshots/path-n5.jpg)](docs/screenshots/path-n5.jpg) | [![Vue 版の語彙一覧](docs/screenshots/vocabulary.jpg)](docs/screenshots/vocabulary.jpg) | [![Vue 版の文法一覧](docs/screenshots/grammar.jpg)](docs/screenshots/grammar.jpg) |
 
-<img src="docs/screenshots/battle.jpg" width="480" alt="サンプル語彙を使った Vue 版のひとり練習画面">
+## Kotoba Battle
 
 API は N5・N4・N3 の語彙を使った対戦を採点します。どちらかが倒れるか、プレイヤーが選んだ制限時間が切れると終了します。下記のスクリプトで `AddBattles` と `AddBattleDueMode` を適用してください。各 API には Bearer トークンが必要です。
 

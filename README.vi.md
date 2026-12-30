@@ -6,9 +6,11 @@ API học tiếng Nhật theo cấp N5–N1. Repo gồm kho từ vựng, kanji v
 
 Giao diện học nằm ở repo [Vue frontend](https://github.com/trthinh2003/jlpt-trainer-fe-vue/blob/master/README.vi.md).
 
-## Kotoba Battle
+| Lộ trình | Từ vựng | Ngữ pháp |
+| :---: | :---: | :---: |
+| [![Lộ trình N5 trên giao diện Vue](docs/screenshots/vi/path-n5.jpg)](docs/screenshots/vi/path-n5.jpg) | [![Kho từ vựng trên giao diện Vue](docs/screenshots/vi/vocabulary.jpg)](docs/screenshots/vi/vocabulary.jpg) | [![Kho ngữ pháp trên giao diện Vue](docs/screenshots/vi/grammar.jpg)](docs/screenshots/vi/grammar.jpg) |
 
-<img src="docs/screenshots/vi/battle.jpg" width="480" alt="Đấu đơn với dữ liệu mẫu trên giao diện Vue">
+## Kotoba Battle
 
 API chấm các trận đấu từ vựng ở cấp N5, N4 và N3. Trận kéo dài tới khi một bên ngã, hoặc hết thời gian người chơi tự chọn. Dùng script bên dưới để áp hai migration `AddBattles` và `AddBattleDueMode`. Các API Battle yêu cầu bearer token.
 

@@ -5,6 +5,7 @@ using JlptTrainer.Application.GrammarPoints;
 using JlptTrainer.Application.Kanjis;
 using JlptTrainer.Application.PathProgress;
 using JlptTrainer.Application.ReviewCards;
+using JlptTrainer.Application.TalkResults;
 using JlptTrainer.Application.Vocabs;
 using JlptTrainer.Application.Vocabs.Images;
 using JlptTrainer.Infrastructure.Auth;
@@ -62,6 +63,7 @@ public static class DependencyInjection
         services.AddHostedService<MediaCleanup>();
         services.AddScoped<IReviewCardStore, ReviewCardStore>();
         services.AddScoped<IPathProgressStore, PathProgressStore>();
+        services.AddScoped<ITalkResultStore, TalkResultStore>();
 
         // dùng chung 1 connection string cho cả EF Core (write) và Dapper (read nặng)
         services.AddSingleton(provider => new DapperContext(GetConnectionString(provider)));

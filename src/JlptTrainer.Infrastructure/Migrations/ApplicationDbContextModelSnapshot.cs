@@ -919,6 +919,27 @@ namespace JlptTrainer.Infrastructure.Migrations
                     b.ToTable("path_lessons", (string)null);
                 });
 
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.SavedTalk", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("TalkId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("talk_id");
+
+                    b.Property<int>("Slips")
+                        .HasColumnType("integer")
+                        .HasColumnName("slips");
+
+                    b.HasKey("UserId", "TalkId")
+                        .HasName("pk_talk_results");
+
+                    b.ToTable("talk_results", (string)null);
+                });
+
             modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1072,6 +1093,16 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_path_lessons_users_user_id");
+                });
+
+            modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.SavedTalk", b =>
+                {
+                    b.HasOne("JlptTrainer.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_talk_results_users_user_id");
                 });
 
             modelBuilder.Entity("JlptTrainer.Infrastructure.Persistence.StudyRecommendationOffer", b =>

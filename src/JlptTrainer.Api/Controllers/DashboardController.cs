@@ -47,6 +47,13 @@ namespace JlptTrainer.Api.Controllers
             return NoContent();
         }
 
+        [HttpPut("talk-plays/{id:guid}")]
+        public async Task<IActionResult> RecordTalk(Guid id, CancellationToken cancellationToken, [FromQuery] int secondsAgo = 0)
+        {
+            await mediator.Send(new RecordGameCommand(id, GameKind.Talk, secondsAgo), cancellationToken);
+            return NoContent();
+        }
+
         [HttpPost("study-recommendations")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<ActionResult<IReadOnlyList<StudyRecommendationDto>>> OfferStudyRecommendations(

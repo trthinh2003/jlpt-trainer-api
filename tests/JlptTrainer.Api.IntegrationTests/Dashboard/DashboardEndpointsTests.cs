@@ -131,6 +131,7 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
     [Theory]
     [InlineData("garden-plays")]
     [InlineData("stall-plays")]
+    [InlineData("talk-plays")]
     public async Task GamePlays_CountOncePerRoundOnTheVietnamDayTheyHappened(string route)
     {
         using var learner = factory.CreateClient();
@@ -159,6 +160,24 @@ public sealed class DashboardEndpointsTests(ClockWebApplicationFactory factory)
         ], (await learner.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=2"))!);
         Assert.Equal(HttpStatusCode.BadRequest, (await Record(learner, Guid.Empty)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Record(guest, round)).StatusCode);
+    }
+
+    [Fact]
+    public async Task TalkSentLate_CountsForTheDayItEnded()
+    {
+        using var learner = factory.CreateClient();
+        await learner.AuthenticateAsync();
+        Task<HttpResponseMessage> Record(int secondsAgo) =>
+            learner.PutAsync($"/api/dashboard/talk-plays/{Guid.NewGuid()}?secondsAgo={secondsAgo}", null);
+
+        // 00:01 ngày 25 giờ Việt Nam, cuộc nói chuyện xong trước đó hai phút.
+        factory.Clock.Now = new DateTimeOffset(2026, 11, 24, 17, 1, 0, TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.NoContent, (await Record(120)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Record(-1)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Record(7 * 24 * 60 * 60 + 1)).StatusCode);
+
+        Assert.Equal(new HeatmapEntryDto(new DateOnly(2026, 11, 24), 0, 1),
+            Assert.Single((await learner.GetFromJsonAsync<List<HeatmapEntryDto>>("/api/dashboard/heatmap?days=10"))!));
     }
 
     [Fact]

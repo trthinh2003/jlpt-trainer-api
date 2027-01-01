@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using JlptTrainer.Api.Controllers;
 using JlptTrainer.Application.Auth.Commands.ChangePassword;
@@ -48,7 +47,7 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
             builder.ConfigureTestServices(services => services.ConfigureHttpClientDefaults(
                 http => http.ConfigurePrimaryHttpMessageHandler(() => _server)));
         });
-        _client = _app.CreateClient();
+        _client = _app.CreateClient(new() { HandleCookies = false });
     }
 
     public void Dispose()
@@ -150,13 +149,13 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
         var change = await _client.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordCommand(Password, "Updated456"));
         Assert.Equal(HttpStatusCode.Conflict, change.StatusCode);
 
-        _client.DefaultRequestHeaders.Authorization = null;
+        _client.Authorize(null);
         await _client.PostAsJsonAsync("/api/auth/forgot-password", new ForgotPasswordRequest(account.Email));
         var token = await _app.Services.GetRequiredService<TestPasswordResetEmailSender>().ReceiveAsync(account.Email);
         (await _client.PostAsJsonAsync("/api/auth/reset-password", new ResetPasswordCommand(token, Password))).EnsureSuccessStatusCode();
 
         var login = await LoginAsync(account.Email, Password);
-        Authorize((await login.Content.ReadFromJsonAsync<AuthResult>())!);
+        Authorize(await login.ReadSessionAsync());
         Assert.True((await MethodsAsync()).HasPassword);
         Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync("/api/auth/external/google")).StatusCode);
     }
@@ -229,7 +228,7 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
         Authorize(other);
         Assert.Equal(HttpStatusCode.Unauthorized, (await LinkAsync(ticket, Password)).StatusCode);
         Assert.Empty((await MethodsAsync()).Providers);
-        _client.DefaultRequestHeaders.Authorization = null;
+        _client.Authorize(null);
         Assert.Equal(HttpStatusCode.Unauthorized, (await LinkAsync(ticket, Password)).StatusCode);
         Authorize(owner);
         Assert.Empty((await MethodsAsync()).Providers);
@@ -257,11 +256,11 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
         await RegisterAsync(profile.Email!);
         var first = (await SignInAsync("google", profile)).Link!;
         var login = await LinkAsync(first.Ticket, Password);
-        Authorize((await login.Content.ReadFromJsonAsync<AuthResult>())!);
+        Authorize(await login.ReadSessionAsync());
         var pending = (await SignInAsync("github", profile)).Link!;
         (await _client.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordCommand(Password, "Updated456"))).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/auth/sign-in-methods")).StatusCode);
-        _client.DefaultRequestHeaders.Authorization = null;
+        _client.Authorize(null);
         Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(pending.Ticket, "Updated456")).StatusCode);
     }
 
@@ -275,7 +274,7 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
         using var app = _app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(gate))));
         using var client = app.CreateClient();
-        client.DefaultRequestHeaders.Authorization = _client.DefaultRequestHeaders.Authorization;
+        client.Authorize(owner);
         var results = await Task.WhenAll(client.DeleteAsync("/api/auth/external/google"), client.DeleteAsync("/api/auth/external/github"));
         Assert.Single((await MethodsAsync()).Providers);
         Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
@@ -326,7 +325,9 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
     private static async Task<ExternalSignInResult> ReadAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<ExternalSignInResult>())!;
+        var result = (await response.Content.ReadFromJsonAsync<ExternalSignInResult>())!;
+        Assert.Equal(result.Session is not null, response.Headers.Contains("Set-Cookie"));
+        return result.Session is null ? result : result with { Session = result.Session with { Token = response.SessionToken() } };
     }
 
     private Task<HttpResponseMessage> LinkAsync(string ticket, string password) =>
@@ -339,12 +340,11 @@ public sealed class ExternalSignInTests : IClassFixture<CustomWebApplicationFact
     {
         var response = await _client.PostAsJsonAsync("/api/auth/register", new RegisterCommand(email, Password, "Có mật khẩu"));
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<AuthResult>())!;
+        return await response.ReadSessionAsync();
     }
 
     private async Task<SignInMethodsResponse> MethodsAsync() =>
         (await _client.GetFromJsonAsync<SignInMethodsResponse>("/api/auth/sign-in-methods"))!;
 
-    private void Authorize(AuthResult session) =>
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+    private void Authorize(AuthResult session) => _client.Authorize(session);
 }

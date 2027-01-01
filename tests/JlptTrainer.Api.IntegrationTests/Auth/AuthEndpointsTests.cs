@@ -3,14 +3,13 @@ using JlptTrainer.Application.Auth.Commands.ChangePassword;
 using JlptTrainer.Application.Auth.Commands.Login;
 using JlptTrainer.Application.Auth.Commands.Register;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace JlptTrainer.Api.IntegrationTests.Auth
 {
     public class AuthEndpointsTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
     {
-        private readonly HttpClient _client = factory.CreateClient();
+        private readonly HttpClient _client = factory.CreateClient(new() { HandleCookies = false });
 
         [Fact]
         public async Task ChangePassword_WithValidCredentials_ShouldInvalidateExistingTokens()
@@ -22,32 +21,32 @@ namespace JlptTrainer.Api.IntegrationTests.Auth
 
             var secondSession = await _client.PostAsJsonAsync("/api/auth/login", new LoginCommand(email, oldPassword));
             secondSession.EnsureSuccessStatusCode();
-            var secondToken = (await secondSession.Content.ReadFromJsonAsync<AuthResult>())!.Token;
+            var second = await secondSession.ReadSessionAsync();
 
             var change = await _client.PostAsJsonAsync(
                 "/api/auth/change-password", new ChangePasswordCommand(oldPassword, newPassword));
             change.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            change.SessionToken().Should().BeEmpty();
 
             var staleSession = await _client.GetAsync("/api/reviewcards/due");
             staleSession.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secondToken);
-            var anotherStaleSession = await _client.GetAsync("/api/vocabs");
+            _client.Authorize(second);
+            var anotherStaleSession = await _client.GetAsync("/api/reviewcards/due");
             anotherStaleSession.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-            _client.DefaultRequestHeaders.Authorization = null;
+            _client.Authorize(null);
             var oldLogin = await _client.PostAsJsonAsync("/api/auth/login", new LoginCommand(email, oldPassword));
             oldLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
             var newLogin = await _client.PostAsJsonAsync("/api/auth/login", new LoginCommand(email, newPassword));
             newLogin.StatusCode.Should().Be(HttpStatusCode.OK);
 
-            var newToken = (await newLogin.Content.ReadFromJsonAsync<AuthResult>())!.Token;
-            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", newToken);
+            _client.Authorize(await newLogin.ReadSessionAsync());
             var newSession = await _client.GetAsync("/api/reviewcards/due");
             newSession.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
         [Fact]
-        public async Task ChangePassword_WithoutBearerToken_ShouldReturnUnauthorized()
+        public async Task ChangePassword_WithoutSession_ShouldReturnUnauthorized()
         {
             var response = await _client.PostAsJsonAsync(
                 "/api/auth/change-password", new ChangePasswordCommand("Initial123", "Updated456"));
@@ -79,12 +78,11 @@ namespace JlptTrainer.Api.IntegrationTests.Auth
         {
             var response = await _client.PostAsJsonAsync("/api/auth/register", new RegisterCommand(email, password, "Password Test"));
             response.EnsureSuccessStatusCode();
-            var auth = await response.Content.ReadFromJsonAsync<AuthResult>();
-            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+            _client.Authorize(await response.ReadSessionAsync());
         }
 
         [Fact]
-        public async Task Register_WithValidData_ShouldReturnTokenAndCreateUser()
+        public async Task Register_WithValidData_ShouldSetSessionCookieAndCreateUser()
         {
             var command = new RegisterCommand(
                 Email: $"{Guid.NewGuid()}@example.com", // email random tránh đụng test khác
@@ -95,9 +93,8 @@ namespace JlptTrainer.Api.IntegrationTests.Auth
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-            var result = await response.Content.ReadFromJsonAsync<AuthResult>();
-            result.Should().NotBeNull();
-            result!.Token.Should().NotBeNullOrEmpty();
+            var result = await response.ReadSessionAsync();
+            result.Token.Should().NotBeNullOrEmpty();
             result.Email.Should().Be(command.Email.ToLowerInvariant());
         }
 
@@ -119,7 +116,7 @@ namespace JlptTrainer.Api.IntegrationTests.Auth
         }
 
         [Fact]
-        public async Task Login_WithCorrectCredentials_ShouldReturnToken()
+        public async Task Login_WithCorrectCredentials_ShouldSetSessionCookie()
         {
             var email = $"{Guid.NewGuid()}@example.com";
             var password = "Test1234";
@@ -133,8 +130,7 @@ namespace JlptTrainer.Api.IntegrationTests.Auth
                 new LoginCommand(email, password));
 
             loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-            var result = await loginResponse.Content.ReadFromJsonAsync<AuthResult>();
-            result!.Token.Should().NotBeNullOrEmpty();
+            loginResponse.SessionToken().Should().NotBeNullOrEmpty();
         }
 
         [Fact]

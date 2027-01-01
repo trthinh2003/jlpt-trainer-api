@@ -31,7 +31,9 @@ public sealed class VocabImageEndpointsTests(VocabImageTestFactory factory) : IC
         var image = vocab + "/image";
         byte[] png = MakePng();
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync(image)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await guest.GetAsync(image)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PutImageAsync(guest, image, png)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.DeleteAsync(image)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await learner.GetAsync(image)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await PutImageAsync(learner, image, png)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await learner.DeleteAsync(image)).StatusCode);
@@ -41,6 +43,7 @@ public sealed class VocabImageEndpointsTests(VocabImageTestFactory factory) : IC
         (await learner.PostAsJsonAsync("/api/reviewcards", new AddToReviewCommand(CardType.Vocab, vocabId))).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NoContent, (await PutImageAsync(manager, image, png)).StatusCode);
         string firstImage = (await RequireImageAsync(learner, image)).Url;
+        await RequireImageAsync(guest, image);
         Assert.True((await learner.GetFromJsonAsync<VocabDto>(vocab))!.HasImage);
 
         var replacements = await Task.WhenAll(PutImageAsync(manager, image, png), PutImageAsync(manager, image, png));

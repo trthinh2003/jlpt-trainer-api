@@ -10,6 +10,7 @@ using JlptTrainer.Api.ExcelImport;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace JlptTrainer.Api.Controllers
 {
@@ -18,6 +19,8 @@ namespace JlptTrainer.Api.Controllers
     [Authorize]
     public class GrammarPointsController(ISender mediator) : ControllerBase
     {
+        [AllowAnonymous]
+        [EnableRateLimiting("catalog")]
         [HttpGet]
         public async Task<ActionResult<PagedGrammarPointResult>> GetList([FromQuery] GetGrammarPointListQuery query, CancellationToken cancellationToken)
         {

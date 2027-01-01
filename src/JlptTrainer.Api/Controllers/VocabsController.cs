@@ -21,6 +21,8 @@ namespace JlptTrainer.Api.Controllers
     [Authorize]
     public class VocabsController(ISender mediator) : ControllerBase
     {
+        [AllowAnonymous]
+        [EnableRateLimiting("catalog")]
         [HttpGet]
         public async Task<ActionResult<PagedVocabResult>> GetList([FromQuery] GetVocabListQuery query, CancellationToken cancellationToken)
         {
@@ -80,6 +82,8 @@ namespace JlptTrainer.Api.Controllers
             return NoContent();
         }
 
+        [AllowAnonymous]
+        [EnableRateLimiting("catalog")]
         [HttpGet("{id:guid}/image")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<ActionResult<VocabImageLink>> GetImage(Guid id, CancellationToken cancellationToken)

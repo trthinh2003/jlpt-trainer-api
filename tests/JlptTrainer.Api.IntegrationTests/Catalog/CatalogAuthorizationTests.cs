@@ -32,6 +32,9 @@ public sealed class CatalogAuthorizationTests(CustomWebApplicationFactory factor
         var workbook = await manager.GetByteArrayAsync($"{path}/import/template");
 
         Assert.Equal(HttpStatusCode.OK, (await learner.GetAsync(detailsPath)).StatusCode);
+        Assert.Contains(id.ToString(), await guest.GetStringAsync($"{path}?pageSize=100"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync(detailsPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync($"{path}/import/template")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await guest.PostAsJsonAsync(path, command)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ImportAsync(guest, path, workbook)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ImportAsync(guest, path, workbook, preview: true)).StatusCode);

@@ -16,22 +16,24 @@ namespace JlptTrainer.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class AuthController(ISender mediator) : ControllerBase
+    public class AuthController(ISender mediator, SessionCookie cookie) : ControllerBase
     {
         [EnableRateLimiting("sign-in")]
         [HttpPost("register")]
-        public async Task<ActionResult<AuthResult>> Register(RegisterCommand command, CancellationToken cancellationToken)
-        {
-            var result = await mediator.Send(command, cancellationToken);
-            return Ok(result);
-        }
+        public async Task<ActionResult<AuthResult>> Register(RegisterCommand command, CancellationToken cancellationToken) =>
+            Enter(await mediator.Send(command, cancellationToken));
 
         [EnableRateLimiting("sign-in")]
         [HttpPost("login")]
-        public async Task<ActionResult<AuthResult>> Login(LoginCommand command, CancellationToken cancellationToken)
+        public async Task<ActionResult<AuthResult>> Login(LoginCommand command, CancellationToken cancellationToken) =>
+            Enter(await mediator.Send(command, cancellationToken));
+
+        [Authorize]
+        [HttpPost("logout")]
+        public IActionResult Logout()
         {
-            var result = await mediator.Send(command, cancellationToken);
-            return Ok(result);
+            cookie.Clear(Response);
+            return NoContent();
         }
 
         [HttpGet("external")]
@@ -42,19 +44,19 @@ namespace JlptTrainer.Api.Controllers
         [HttpPost("external/{provider}")]
         public async Task<ActionResult<ExternalSignInResult>> SignInExternally(
             SignInProvider provider, ExternalSignInRequest request, CancellationToken cancellationToken) =>
-            Ok(await mediator.Send(new ExternalSignInCommand(provider, request.Code, request.CodeVerifier), cancellationToken));
+            Enter(await mediator.Send(new ExternalSignInCommand(provider, request.Code, request.CodeVerifier), cancellationToken));
 
         [Authorize]
         [EnableRateLimiting("sign-in")]
         [HttpPost("external/{provider}/connect")]
         public async Task<ActionResult<ExternalSignInResult>> ConnectExternally(
             SignInProvider provider, ExternalSignInRequest request, CancellationToken cancellationToken) =>
-            Ok(await mediator.Send(new ConnectExternalLoginCommand(provider, request.Code, request.CodeVerifier), cancellationToken));
+            Enter(await mediator.Send(new ConnectExternalLoginCommand(provider, request.Code, request.CodeVerifier), cancellationToken));
 
         [EnableRateLimiting("sign-in")]
         [HttpPost("external/link")]
         public async Task<ActionResult<AuthResult>> LinkExternalLogin(LinkExternalLoginCommand command, CancellationToken cancellationToken) =>
-            Ok(await mediator.Send(command, cancellationToken));
+            Enter(await mediator.Send(command, cancellationToken));
 
         [Authorize]
         [HttpDelete("external/{provider}")]
@@ -87,6 +89,7 @@ namespace JlptTrainer.Api.Controllers
         public async Task<IActionResult> ChangePassword(ChangePasswordCommand command, CancellationToken cancellationToken)
         {
             await mediator.Send(command, cancellationToken);
+            cookie.Clear(Response);
             return NoContent();
         }
 
@@ -107,7 +110,21 @@ namespace JlptTrainer.Api.Controllers
         public async Task<IActionResult> ResetPassword(ResetPasswordCommand command, CancellationToken cancellationToken)
         {
             await mediator.Send(command, cancellationToken);
+            // Máy này có thể đang mở phiên của một tài khoản khác.
+            cookie.Clear(Response);
             return NoContent();
+        }
+
+        private OkObjectResult Enter(AuthResult session)
+        {
+            cookie.Set(Response, session.Token);
+            return Ok(session);
+        }
+
+        private OkObjectResult Enter(ExternalSignInResult result)
+        {
+            if (result.Session is { } session) cookie.Set(Response, session.Token);
+            return Ok(result);
         }
     }
 

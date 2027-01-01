@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using JlptTrainer.Application.Auth.Commands.Login;
 using JlptTrainer.Application.Auth.Commands.Register;
@@ -15,7 +14,7 @@ public sealed class PasswordResetEndpointsTests(CustomWebApplicationFactory fact
     [Fact]
     public async Task ForgotAndReset_ShouldUseOneTimeTokenAndInvalidateOldSession()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(new() { HandleCookies = false });
         var mail = factory.Services.GetRequiredService<TestPasswordResetEmailSender>();
         var email = $"{Guid.NewGuid()}@example.com";
         var unknownEmail = $"{Guid.NewGuid()}@example.com";
@@ -41,12 +40,13 @@ public sealed class PasswordResetEndpointsTests(CustomWebApplicationFactory fact
         var attempts = await Task.WhenAll(
             client.PostAsJsonAsync("/api/auth/reset-password", reset),
             client.PostAsJsonAsync("/api/auth/reset-password", reset));
-        Assert.Single(attempts, response => response.StatusCode == HttpStatusCode.NoContent);
+        var done = Assert.Single(attempts, response => response.StatusCode == HttpStatusCode.NoContent);
+        Assert.StartsWith("jlpt_session=;", done.Headers.GetValues("Set-Cookie").Single());
         Assert.Single(attempts, response => response.StatusCode == HttpStatusCode.BadRequest);
 
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", oldSession.Token);
+        client.Authorize(oldSession);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/reviewcards/due")).StatusCode);
-        client.DefaultRequestHeaders.Authorization = null;
+        client.Authorize(null);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/login", new LoginCommand(email, "Initial123"))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/login", new LoginCommand(email, "Updated456"))).StatusCode);
     }
@@ -75,6 +75,6 @@ public sealed class PasswordResetEndpointsTests(CustomWebApplicationFactory fact
     {
         var response = await client.PostAsJsonAsync("/api/auth/register", new RegisterCommand(email, "Initial123", "Password Reset Test"));
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<AuthResult>())!;
+        return await response.ReadSessionAsync();
     }
 }

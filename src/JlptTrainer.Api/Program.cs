@@ -30,14 +30,12 @@ builder.Services.AddSwaggerGen(options =>
     options.SchemaFilter<SchemaDetailsFilter>();
     options.DocumentFilter<RequiredPropertiesFilter>();
 
-    options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    options.AddSecurityDefinition("Account", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
     {
-        Name = "Authorization",
-        Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
-        Scheme = "Bearer",
-        BearerFormat = "JWT",
+        Name = SessionCookie.AccountHeader,
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
         In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Description = "Nhập token JWT theo dạng: Bearer {token}"
+        Description = "Gọi POST /api/auth/login trước để nhận cookie, rồi dán userId trong kết quả vào đây."
     });
 
     options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
@@ -48,7 +46,7 @@ builder.Services.AddSwaggerGen(options =>
                 Reference = new Microsoft.OpenApi.Models.OpenApiReference
                 {
                     Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                    Id = "Bearer"
+                    Id = "Account"
                 }
             },
             Array.Empty<string>()
@@ -63,6 +61,7 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer();
 
+builder.Services.AddSingleton<SessionCookie>();
 builder.Services.AddScoped<CredentialVersionJwtEvents>();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
     .Configure<IOptions<JwtSettings>>((options, jwtOptions) =>
@@ -110,6 +109,17 @@ builder.Services.AddRateLimiter(options =>
                 .GetValue("RateLimits:WordLookupPerMinute", 30),
             Window = TimeSpan.FromMinutes(1)
         }));
+    // Khách xem kho không cần tài khoản nên giới hạn theo IP.
+    options.AddPolicy("catalog", context => context.User.Identity?.IsAuthenticated == true
+        ? RateLimitPartition.GetNoLimiter("account")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
+                    .GetValue("RateLimits:GuestCatalogPerMinute", 120),
+                Window = TimeSpan.FromMinutes(1)
+            }));
     options.AddPolicy("password-reset", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
@@ -117,16 +127,6 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("postgresql", tags: ["ready"], timeout: TimeSpan.FromSeconds(5));
-
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AngularClient", policy =>
-    {
-        policy.WithOrigins("http://localhost:4200")
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
-});
 
 var app = builder.Build();
 
@@ -150,8 +150,6 @@ if (app.Environment.IsDevelopment())
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseHttpsRedirection();
-
-app.UseCors("AngularClient");
 
 app.UseAuthentication();
 app.UseAuthorization();

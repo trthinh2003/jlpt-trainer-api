@@ -8,8 +8,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JlptTrainer.Api.Auth;
 
-public sealed class CredentialVersionJwtEvents(IApplicationDbContext dbContext) : JwtBearerEvents
+public sealed class CredentialVersionJwtEvents(IApplicationDbContext dbContext, SessionCookie cookie) : JwtBearerEvents
 {
+    public override Task MessageReceived(MessageReceivedContext context)
+    {
+        context.Token = context.Request.Cookies[cookie.Name];
+        if (string.IsNullOrEmpty(context.Token)) context.NoResult();
+        return Task.CompletedTask;
+    }
+
     public override async Task TokenValidated(TokenValidatedContext context)
     {
         var userIdClaim = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -21,6 +28,14 @@ public sealed class CredentialVersionJwtEvents(IApplicationDbContext dbContext) 
             context.Principal?.Identity is not ClaimsIdentity identity)
         {
             context.Fail("Phiên đăng nhập không còn hợp lệ.");
+            return;
+        }
+
+        var account = context.Request.Headers[SessionCookie.AccountHeader].ToString();
+        var readsOnly = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
+        if (account.Length == 0 ? !readsOnly : !Guid.TryParse(account, out var sender) || sender != userId)
+        {
+            context.Fail("Yêu cầu không thuộc tài khoản đang đăng nhập.");
             return;
         }
 

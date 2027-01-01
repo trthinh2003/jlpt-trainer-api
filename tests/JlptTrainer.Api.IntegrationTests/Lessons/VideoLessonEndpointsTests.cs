@@ -59,7 +59,7 @@ public sealed class VideoLessonEndpointsTests(VideoLessonWebApplicationFactory f
         Assert.Equal(HttpStatusCode.Created, published.StatusCode);
         Assert.Equal(id, await published.Content.ReadFromJsonAsync<Guid>());
         var listed = Assert.Single((await learner.GetFromJsonAsync<VideoLessonPage>(Path + "?level=4"))!.Items);
-        Assert.Equal(new VideoLessonItem(id, "Bài thử", "Mô tả bài học", JlptLevel.N4), listed);
+        Assert.Equal(new VideoLessonItem(id, "Bài thử", "Mô tả bài học", JlptLevel.N4, false), listed);
         Assert.Empty((await learner.GetFromJsonAsync<VideoLessonPage>(Path + "?level=5"))!.Items);
 
         using var playback = await learner.GetAsync($"{Path}/{id}/playback");
@@ -69,13 +69,31 @@ public sealed class VideoLessonEndpointsTests(VideoLessonWebApplicationFactory f
         Assert.Equal($"https://media.example.invalid/{key}", url.Url);
         Assert.InRange(url.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(28), DateTimeOffset.UtcNow.AddMinutes(31));
 
+        Task<HttpResponseMessage> Hide(HttpClient client, bool isHidden) =>
+            client.PutAsJsonAsync($"{Path}/{id}/visibility", new { isHidden });
+        using var beside = await PublishAsync(manager, VideoFile());
+        var otherId = await beside.Content.ReadFromJsonAsync<Guid>();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Hide(learner, true)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Hide(manager, true)).StatusCode);
+        var shown = (await learner.GetFromJsonAsync<VideoLessonPage>(Path))!;
+        Assert.Equal((1, otherId), (shown.TotalCount, Assert.Single(shown.Items).Id));
+        Assert.Equal(id, Assert.Single((await manager.GetFromJsonAsync<VideoLessonPage>(Path))!.Items, item => item.IsHidden).Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await learner.GetAsync($"{Path}/{id}/playback")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await learner.GetAsync($"{Path}/{otherId}/playback")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync($"{Path}/{id}/playback")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Hide(manager, false)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await learner.GetAsync($"{Path}/{id}/playback")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"{Path}/{otherId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Hide(manager, true)).StatusCode);
+
         Assert.Equal(HttpStatusCode.Forbidden, (await learner.DeleteAsync($"{Path}/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"{Path}/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await learner.GetAsync($"{Path}/{id}/playback")).StatusCode);
         Assert.Empty((await learner.GetFromJsonAsync<VideoLessonPage>(Path))!.Items);
+        Assert.Equal(HttpStatusCode.NotFound, (await Hide(manager, true)).StatusCode);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var retired = await db.VideoLessons.SingleAsync();
+        var retired = await db.VideoLessons.SingleAsync(lesson => lesson.Id == id);
         Assert.Null(retired.PublishedAt);
         Assert.True(retired.CleanupAfter >= url.ExpiresAt);
     }

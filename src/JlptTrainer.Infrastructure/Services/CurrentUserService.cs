@@ -6,6 +6,10 @@ namespace JlptTrainer.Infrastructure.Services
 {
     public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICurrentUserService
     {
+        public const string ManageCatalogClaim = "can_manage_catalog";
+
+        public bool CanManageCatalog => httpContextAccessor.HttpContext?.User.HasClaim(ManageCatalogClaim, "true") == true;
+
         public Guid UserId
         {
             get

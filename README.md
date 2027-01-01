@@ -154,7 +154,7 @@ Managers upload a multipart `file` with `PUT /api/vocabs/{id}/image` or detach i
 
 Apply `AddVideoLessons` to enable the video catalog. This uses the vocabulary image S3 settings. The API's IAM principal needs object read, write, and delete permissions on `media/video-lessons/*`. If using a reverse proxy, configure the request limit to allow a 50 MB video plus multipart overhead and set timeouts suitable for uploads.
 
-Managers publish an MP4 with multipart `title`, `description`, `level`, and `file` at `POST /api/video-lessons` and remove it with `DELETE /api/video-lessons/{id}`. Signed-in users browse `GET /api/video-lessons` with `level`, `pageNumber`, and `pageSize`. They request a 30-minute playback URL from `GET /api/video-lessons/{id}/playback`. Browsers play and seek directly on S3. H.264/AAC in an MP4 container is recommended.
+Managers publish an MP4 with multipart `title`, `description`, `level`, and `file` at `POST /api/video-lessons` and remove it with `DELETE /api/video-lessons/{id}`. Signed-in users browse `GET /api/video-lessons` with `level`, `pageNumber`, and `pageSize`. They request a 30-minute playback URL from `GET /api/video-lessons/{id}/playback`. Browsers play and seek directly on S3. H.264/AAC in an MP4 container is recommended. Apply `AddLessonVisibility` to let managers hide a single lesson. `PUT /api/video-lessons/{id}/visibility` or `PUT /api/audio-lessons/{id}/visibility` with `{ "isHidden": true }` removes it from learners' lists, and its playback returns `404` to them. Managers still see it. A playback URL issued before that works until it expires.
 
 ### Audio lessons
 

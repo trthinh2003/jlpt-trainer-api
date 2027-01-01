@@ -1,6 +1,7 @@
 using JlptTrainer.Api.Auth;
 using JlptTrainer.Application.AudioLessons;
 using JlptTrainer.Application.AudioLessons.Commands.PublishAudioLesson;
+using JlptTrainer.Application.AudioLessons.Commands.SetAudioLessonVisibility;
 using JlptTrainer.Application.AudioLessons.Commands.TranslateAudioLyrics;
 using JlptTrainer.Application.AudioLessons.Commands.UnpublishAudioLesson;
 using JlptTrainer.Application.AudioLessons.Lyrics;
@@ -62,6 +63,14 @@ public sealed class AudioLessonsController(ISender mediator) : ControllerBase
     public async Task<IActionResult> Translate(Guid id, [FromBody] TranslationBody body, CancellationToken ct)
     {
         await mediator.Send(new TranslateAudioLyrics(id, body.Lyrics), ct);
+        return NoContent();
+    }
+
+    [Authorize(Policy = CatalogAuthorization.ManagePolicy)]
+    [HttpPut("{id:guid}/visibility")]
+    public async Task<IActionResult> SetVisibility(Guid id, [FromBody] LessonVisibility body, CancellationToken ct)
+    {
+        await mediator.Send(new SetAudioLessonVisibility(id, body.IsHidden), ct);
         return NoContent();
     }
 

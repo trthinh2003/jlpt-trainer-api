@@ -39,14 +39,16 @@ public sealed class ListVideoLessonsValidator : AbstractValidator<ListVideoLesso
 
 public sealed record GetVideoLessonPlayback(Guid Id) : IRequest<VideoLessonPlayback>;
 public sealed record UnpublishVideoLesson(Guid Id) : IRequest;
+public sealed record SetVideoLessonVisibility(Guid Id, bool IsHidden) : IRequest;
 public sealed record VideoLessonPlayback(string Url, DateTimeOffset ExpiresAt);
-public sealed record VideoLessonItem(Guid Id, string Title, string? Description, JlptLevel Level);
+public sealed record VideoLessonItem(Guid Id, string Title, string? Description, JlptLevel Level, bool IsHidden);
 public sealed record VideoLessonPage(IReadOnlyList<VideoLessonItem> Items, int TotalCount, int PageNumber, int PageSize);
 
 public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectStorage storage,
-    IMediaCleanupSchedule cleanup, TimeProvider clock)
+    IMediaCleanupSchedule cleanup, ICurrentUserService currentUser, TimeProvider clock)
     : IRequestHandler<PublishVideoLesson, Guid>, IRequestHandler<ListVideoLessons, VideoLessonPage>,
-      IRequestHandler<GetVideoLessonPlayback, VideoLessonPlayback>, IRequestHandler<UnpublishVideoLesson>
+      IRequestHandler<GetVideoLessonPlayback, VideoLessonPlayback>, IRequestHandler<UnpublishVideoLesson>,
+      IRequestHandler<SetVideoLessonVisibility>
 {
     private static readonly TimeSpan playbackLifetime = TimeSpan.FromMinutes(30);
 
@@ -78,14 +80,14 @@ public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectSt
 
     public async Task<VideoLessonPage> Handle(ListVideoLessons request, CancellationToken ct)
     {
-        var query = db.VideoLessons.Where(lesson => lesson.PublishedAt != null);
+        var query = Visible();
         if (request.Level is { } level) query = query.Where(lesson => lesson.Level == level);
         var count = await query.CountAsync(ct);
         long offset = (request.PageNumber - 1L) * request.PageSize;
         if (offset >= count) return new VideoLessonPage([], count, request.PageNumber, request.PageSize);
         var items = await query.OrderByDescending(lesson => lesson.PublishedAt).ThenBy(lesson => lesson.Id)
             .Skip((int)offset).Take(request.PageSize)
-            .Select(lesson => new VideoLessonItem(lesson.Id, lesson.Title, lesson.Description, lesson.Level))
+            .Select(lesson => new VideoLessonItem(lesson.Id, lesson.Title, lesson.Description, lesson.Level, lesson.IsHidden))
             .ToListAsync(ct);
         return new VideoLessonPage(items, count, request.PageNumber, request.PageSize);
     }
@@ -93,7 +95,7 @@ public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectSt
     public async Task<VideoLessonPlayback> Handle(GetVideoLessonPlayback request, CancellationToken ct)
     {
         var expiresAt = clock.GetUtcNow() + playbackLifetime;
-        var key = await db.VideoLessons.Where(lesson => lesson.Id == request.Id && lesson.PublishedAt != null)
+        var key = await Visible().Where(lesson => lesson.Id == request.Id)
             .Select(lesson => lesson.ObjectKey).SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(nameof(VideoLesson), request.Id);
         EnsureStorage();
@@ -108,6 +110,20 @@ public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectSt
                 .SetProperty(lesson => lesson.CleanupAfter, retireAfter), ct);
         if (unpublished == 0) throw new NotFoundException(nameof(VideoLesson), request.Id);
         cleanup.Add(retireAfter);
+    }
+
+    public async Task Handle(SetVideoLessonVisibility request, CancellationToken ct)
+    {
+        var changed = await db.VideoLessons.Where(lesson => lesson.Id == request.Id && lesson.PublishedAt != null)
+            .ExecuteUpdateAsync(update => update.SetProperty(lesson => lesson.IsHidden, request.IsHidden), ct);
+        if (changed == 0) throw new NotFoundException(nameof(VideoLesson), request.Id);
+    }
+
+    /// Bài đang ẩn chỉ quản lý kho mới thấy.
+    private IQueryable<VideoLesson> Visible()
+    {
+        var published = db.VideoLessons.Where(lesson => lesson.PublishedAt != null);
+        return currentUser.CanManageCatalog ? published : published.Where(lesson => !lesson.IsHidden);
     }
 
     private void EnsureStorage()

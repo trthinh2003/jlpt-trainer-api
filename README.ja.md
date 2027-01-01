@@ -154,7 +154,7 @@ UPDATE users SET role = 1 WHERE email = lower('manager@example.com');
 
 `AddVideoLessons` を適用します。語彙画像と同じ S3 設定を使用し、`media/video-lessons/*` にオブジェクトの読み取り・書き込み・削除権限を付与します。リバースプロキシを使用する場合は、50 MB の動画と multipart の付加データを受け取れるように設定します。
 
-管理者は `POST /api/video-lessons` に multipart の `title`、`description`、`level`、`file` を送信し、`DELETE /api/video-lessons/{id}` で公開を取り消せます。ログイン済みユーザーは一覧と `GET /api/video-lessons/{id}/playback` を利用できます。再生 URL の有効期限は 30 分です。H.264/AAC の MP4 を推奨します。
+管理者は `POST /api/video-lessons` に multipart の `title`、`description`、`level`、`file` を送信し、`DELETE /api/video-lessons/{id}` で公開を取り消せます。ログイン済みユーザーは一覧と `GET /api/video-lessons/{id}/playback` を利用できます。再生 URL の有効期限は 30 分です。H.264/AAC の MP4 を推奨します。`AddLessonVisibility` を適用すると、管理者はレッスンごとに表示を切り替えられます。`PUT /api/video-lessons/{id}/visibility` または `PUT /api/audio-lessons/{id}/visibility` に `{ "isHidden": true }` を送ると、学習者の一覧から外れ、再生の要求には `404` を返します。管理者には引き続き表示されます。発行済みの再生 URL は有効期限まで使えます。
 
 ### 音声レッスン
 

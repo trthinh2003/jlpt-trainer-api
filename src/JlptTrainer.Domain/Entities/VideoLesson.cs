@@ -11,5 +11,6 @@ public sealed class VideoLesson : IStoredMediaObject
     public JlptLevel Level { get; init; }
     public string ObjectKey { get; init; } = string.Empty;
     public DateTimeOffset? PublishedAt { get; set; }
+    public bool IsHidden { get; set; }
     public DateTimeOffset CleanupAfter { get; set; }
 }

@@ -3,5 +3,6 @@
     public interface ICurrentUserService
     {
         Guid UserId { get; }
+        bool CanManageCatalog { get; }
     }
 }

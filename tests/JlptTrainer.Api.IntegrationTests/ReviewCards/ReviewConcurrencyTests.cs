@@ -12,7 +12,7 @@ namespace JlptTrainer.Api.IntegrationTests.ReviewCards;
 
 public class ReviewConcurrencyTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
-    private sealed class Current(Guid id) : ICurrentUserService { public Guid UserId => id; }
+    private sealed class Current(Guid id) : ICurrentUserService { public Guid UserId => id; public bool CanManageCatalog => false; }
 
     private sealed class BothReadBarrier : SaveChangesInterceptor
     {

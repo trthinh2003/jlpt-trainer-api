@@ -37,6 +37,14 @@ public sealed class VideoLessonsController(ISender mediator) : ControllerBase
     }
 
     [Authorize(Policy = CatalogAuthorization.ManagePolicy)]
+    [HttpPut("{id:guid}/visibility")]
+    public async Task<IActionResult> SetVisibility(Guid id, [FromBody] LessonVisibility body, CancellationToken ct)
+    {
+        await mediator.Send(new SetVideoLessonVisibility(id, body.IsHidden), ct);
+        return NoContent();
+    }
+
+    [Authorize(Policy = CatalogAuthorization.ManagePolicy)]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Unpublish(Guid id, CancellationToken ct)
     {

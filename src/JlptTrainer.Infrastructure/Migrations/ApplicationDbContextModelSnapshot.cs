@@ -44,6 +44,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("character varying(28000)")
                         .HasColumnName("english_lyrics");
 
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_hidden");
+
                     b.Property<int>("Level")
                         .HasColumnType("integer")
                         .HasColumnName("level");
@@ -723,6 +727,10 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_hidden");
 
                     b.Property<int>("Level")
                         .HasColumnType("integer")

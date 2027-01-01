@@ -154,7 +154,7 @@ Quản lý kho dùng `PUT /api/vocabs/{id}/image` với multipart `file` để t
 
 Áp migration `AddVideoLessons` để bật kho bài học. API dùng cùng cấu hình S3 với ảnh từ vựng. IAM cần quyền đọc, ghi và xóa object trên `media/video-lessons/*`. Nếu dùng reverse proxy, đặt giới hạn request phù hợp với video 50 MB và phần dữ liệu multipart, đồng thời cấu hình thời gian chờ phù hợp với tốc độ tải lên.
 
-Quản lý kho đăng video MP4 kèm tiêu đề, mô tả và cấp JLPT qua `POST /api/video-lessons` với các trường multipart `title`, `description`, `level`, `file`. Có thể gỡ bài bằng `DELETE /api/video-lessons/{id}`. Người học đăng nhập dùng `GET /api/video-lessons` để duyệt theo `level`, `pageNumber`, `pageSize`, và dùng `GET /api/video-lessons/{id}/playback` để lấy URL phát có hạn 30 phút. Trình duyệt đọc từng phần trực tiếp từ S3 để phát và tua. Ưu tiên MP4 H.264/AAC.
+Quản lý kho đăng video MP4 kèm tiêu đề, mô tả và cấp JLPT qua `POST /api/video-lessons` với các trường multipart `title`, `description`, `level`, `file`. Có thể gỡ bài bằng `DELETE /api/video-lessons/{id}`. Người học đăng nhập dùng `GET /api/video-lessons` để duyệt theo `level`, `pageNumber`, `pageSize`, và dùng `GET /api/video-lessons/{id}/playback` để lấy URL phát có hạn 30 phút. Trình duyệt đọc từng phần trực tiếp từ S3 để phát và tua. Ưu tiên MP4 H.264/AAC. Áp `AddLessonVisibility` để quản lý ẩn được từng bài. `PUT /api/video-lessons/{id}/visibility` hoặc `PUT /api/audio-lessons/{id}/visibility` với `{ "isHidden": true }` bỏ bài khỏi danh sách của người học, họ xin phát thì nhận `404`. Quản lý vẫn thấy bài. URL phát đã cấp trước đó còn dùng được tới khi hết hạn.
 
 ### Học qua audio
 

@@ -68,7 +68,7 @@ public sealed class AudioLessonEndpointsTests(AudioLessonWebApplicationFactory f
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = await created.Content.ReadFromJsonAsync<Guid>();
         var root = $"{Path}/{id}";
-        Assert.Equal(new AudioLessonItem(id, "Một buổi sáng", JlptLevel.N4),
+        Assert.Equal(new AudioLessonItem(id, "Một buổi sáng", JlptLevel.N4, false),
             Assert.Single((await learner.GetFromJsonAsync<AudioLessonPage>(Path + "?level=4"))!.Items));
 
         using var playback = await learner.GetAsync(root + "/playback");
@@ -124,6 +124,49 @@ public sealed class AudioLessonEndpointsTests(AudioLessonWebApplicationFactory f
         Assert.Equal([null, null, null], await EnglishAsync(learner, root));
         Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync(root)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await TranslateAsync(manager, root, translation)).StatusCode);
+    }
+
+    [Fact]
+    public async Task OnlyManagersSeeAHiddenLesson()
+    {
+        using var manager = factory.CreateClient();
+        using var learner = factory.CreateClient();
+        await manager.AuthenticateAsCatalogManagerAsync(factory);
+        await learner.AuthenticateAsync();
+        var word = await CreateWordAsync(manager, "夕方", "ゆうがた", "chiều tối");
+        using var created = await PublishAsync(manager, "[00:01.50]夕方です。", [word]);
+        using var beside = await PublishAsync(manager, "[00:01.50]夕方です。", [word]);
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+        var otherId = await beside.Content.ReadFromJsonAsync<Guid>();
+        var root = $"{Path}/{id}";
+        Task<HttpResponseMessage> Hide(HttpClient client, bool isHidden) => client.PutAsJsonAsync(root + "/visibility", new { isHidden });
+        async Task<AudioLessonItem?> Listed(HttpClient client) =>
+            (await client.GetFromJsonAsync<AudioLessonPage>(Path))!.Items.SingleOrDefault(item => item.Id == id);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Hide(learner, true)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(root + "/visibility", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Hide(manager, true)).StatusCode);
+
+        Assert.Null(await Listed(learner));
+        Assert.Equal(new AudioLessonItem(otherId, "Một buổi sáng", JlptLevel.N4, false),
+            (await learner.GetFromJsonAsync<AudioLessonPage>(Path))!.Items.Single(item => item.Id == otherId));
+        Assert.Equal(1, (await manager.GetFromJsonAsync<AudioLessonPage>(Path))!.TotalCount - (await learner.GetFromJsonAsync<AudioLessonPage>(Path))!.TotalCount);
+        Assert.Equal(HttpStatusCode.OK, (await learner.GetAsync($"{Path}/{otherId}/playback")).StatusCode);
+        Assert.True((await Listed(manager))!.IsHidden);
+        foreach (var part in new[] { "/playback", "/words" })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await learner.GetAsync(root + part)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync(root + part)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await TranslateAsync(manager, root, "[00:01.50]It is evening.")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Hide(manager, false)).StatusCode);
+        Assert.False((await Listed(learner))!.IsHidden);
+        Assert.Equal(["It is evening."], await EnglishAsync(learner, root));
+        Assert.Equal(HttpStatusCode.NoContent, (await Hide(manager, true)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync(root)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"{Path}/{otherId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Hide(manager, true)).StatusCode);
     }
 
     private static Task<HttpResponseMessage> TranslateAsync(HttpClient client, string root, string lyrics) =>

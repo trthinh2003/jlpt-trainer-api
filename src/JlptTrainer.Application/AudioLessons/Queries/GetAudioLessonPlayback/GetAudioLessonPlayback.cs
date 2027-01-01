@@ -10,13 +10,14 @@ namespace JlptTrainer.Application.AudioLessons.Queries.GetAudioLessonPlayback;
 public sealed record GetAudioLessonPlayback(Guid Id) : IRequest<AudioLessonPlayback>;
 public sealed record AudioLessonPlayback(string AudioUrl, string CoverUrl, LyricLine[] Lyrics);
 
-public sealed class GetAudioLessonPlaybackHandler(IApplicationDbContext db, IMediaObjectStorage storage, TimeProvider clock)
+public sealed class GetAudioLessonPlaybackHandler(IApplicationDbContext db, IMediaObjectStorage storage,
+    ICurrentUserService currentUser, TimeProvider clock)
     : IRequestHandler<GetAudioLessonPlayback, AudioLessonPlayback>
 {
     public async Task<AudioLessonPlayback> Handle(GetAudioLessonPlayback request, CancellationToken ct)
     {
         var expiresAt = clock.GetUtcNow() + AudioLessonMedia.PlaybackLifetime;
-        var lesson = await db.PublishedAudioLessons().Where(lesson => lesson.Id == request.Id)
+        var lesson = await db.AudioLessonsFor(currentUser).Where(lesson => lesson.Id == request.Id)
             .Select(item => new
             {
                 item.ObjectKey, item.CoverKey, item.Lyrics, item.EnglishLyrics,

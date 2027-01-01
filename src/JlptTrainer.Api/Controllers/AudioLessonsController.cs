@@ -1,6 +1,7 @@
 using JlptTrainer.Api.Auth;
 using JlptTrainer.Application.AudioLessons;
 using JlptTrainer.Application.AudioLessons.Commands.PublishAudioLesson;
+using JlptTrainer.Application.AudioLessons.Commands.TranslateAudioLyrics;
 using JlptTrainer.Application.AudioLessons.Commands.UnpublishAudioLesson;
 using JlptTrainer.Application.AudioLessons.Lyrics;
 using JlptTrainer.Application.AudioLessons.Queries.GetAudioLessonPlayback;
@@ -19,7 +20,9 @@ namespace JlptTrainer.Api.Controllers;
 [Route("api/audio-lessons")]
 public sealed class AudioLessonsController(ISender mediator) : ControllerBase
 {
-    private const long MaxRequest = PublishAudioLesson.MaxAudioBytes + PublishAudioLesson.MaxCoverBytes + 160 * 1024;
+    private const long MaxRequest = PublishAudioLesson.MaxAudioBytes + PublishAudioLesson.MaxCoverBytes + 256 * 1024;
+
+    private const long MaxLyricsRequest = 256 * 1024;
 
     [HttpGet]
     public async Task<ActionResult<AudioLessonPage>> List([FromQuery] ListAudioLessons query, CancellationToken ct) =>
@@ -36,7 +39,7 @@ public sealed class AudioLessonsController(ISender mediator) : ControllerBase
 
     [Authorize(Policy = CatalogAuthorization.ManagePolicy)]
     [HttpPost("preview-lyrics")]
-    [RequestSizeLimit(192 * 1024)]
+    [RequestSizeLimit(MaxLyricsRequest)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<LyricLine[]>> PreviewLyrics([FromBody] PreviewAudioLyrics request, CancellationToken ct) =>
         Ok(await mediator.Send(request, ct));
@@ -48,9 +51,18 @@ public sealed class AudioLessonsController(ISender mediator) : ControllerBase
     [RequestFormLimits(MultipartBodyLengthLimit = MaxRequest)]
     public async Task<ActionResult<Guid>> Publish([FromForm] PublishForm form, CancellationToken ct)
     {
-        var id = await mediator.Send(new PublishAudioLesson(form.Title, form.Level, form.Lyrics, form.VocabIds,
+        var id = await mediator.Send(new PublishAudioLesson(form.Title, form.Level, form.Lyrics, form.EnglishLyrics, form.VocabIds,
             form.Audio.OpenReadStream, form.Audio.Length, form.Cover.OpenReadStream, form.Cover.Length), ct);
         return CreatedAtAction(nameof(Playback), new { id }, id);
+    }
+
+    [Authorize(Policy = CatalogAuthorization.ManagePolicy)]
+    [HttpPut("{id:guid}/english-lyrics")]
+    [RequestSizeLimit(MaxLyricsRequest)]
+    public async Task<IActionResult> Translate(Guid id, [FromBody] TranslationBody body, CancellationToken ct)
+    {
+        await mediator.Send(new TranslateAudioLyrics(id, body.Lyrics), ct);
+        return NoContent();
     }
 
     [Authorize(Policy = CatalogAuthorization.ManagePolicy)]
@@ -61,11 +73,14 @@ public sealed class AudioLessonsController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    public sealed record TranslationBody(string? Lyrics);
+
     public sealed class PublishForm
     {
         public string Title { get; init; } = "";
         public JlptLevel Level { get; init; }
         public string Lyrics { get; init; } = "";
+        public string? EnglishLyrics { get; init; }
         public Guid[] VocabIds { get; init; } = [];
         public IFormFile Audio { get; init; } = null!;
         public IFormFile Cover { get; init; } = null!;

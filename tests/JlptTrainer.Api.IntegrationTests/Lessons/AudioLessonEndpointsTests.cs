@@ -93,6 +93,45 @@ public sealed class AudioLessonEndpointsTests(AudioLessonWebApplicationFactory f
         Assert.Equal(HttpStatusCode.NotFound, (await learner.GetAsync(root + "/words")).StatusCode);
     }
 
+    [Fact]
+    public async Task ManagerAddsEnglishLyricsToALessonThatIsAlreadyPublished()
+    {
+        using var manager = factory.CreateClient();
+        using var learner = factory.CreateClient();
+        await manager.AuthenticateAsCatalogManagerAsync(factory);
+        await learner.AuthenticateAsync();
+        var word = await CreateWordAsync(manager, "夜明け", "よあけ", "bình minh");
+        const string lyrics = "[00:01.50]夜明けが来る。\n[00:01.50]Bình minh đến.\n[00:04.00]\n[00:06.25]歩こう。";
+
+        using var mismatched = await PublishAsync(manager, lyrics, [word], "[00:02.00]Dawn is coming.");
+        Assert.Equal(HttpStatusCode.BadRequest, mismatched.StatusCode);
+        Assert.Contains("[00:02.000]", await mismatched.Content.ReadAsStringAsync());
+        using var created = await PublishAsync(manager, lyrics, [word], "[00:01.50]Dawn is coming.");
+        var root = $"{Path}/{await created.Content.ReadFromJsonAsync<Guid>()}";
+        Assert.Equal(["Dawn is coming.", null, null], await EnglishAsync(learner, root));
+
+        const string translation = "[00:01.50]Dawn is here.\n[00:04.00]\n[00:06.25]Let's walk.";
+        using var preview = await manager.PostAsJsonAsync(Path + "/preview-lyrics", new PreviewAudioLyrics(lyrics, null, translation));
+        Assert.Equal(["Dawn is here.", null, "Let's walk."],
+            (await preview.Content.ReadFromJsonAsync<LyricLine[]>())!.Select(line => line.English));
+        Assert.Equal(HttpStatusCode.Forbidden, (await TranslateAsync(learner, root, translation)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TranslateAsync(manager, root, "[00:09.00]No such line.")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await TranslateAsync(manager, $"{Path}/{Guid.NewGuid()}", translation)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await TranslateAsync(manager, root, translation)).StatusCode);
+        Assert.Equal(["Dawn is here.", null, "Let's walk."], await EnglishAsync(learner, root));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await TranslateAsync(manager, root, " ")).StatusCode);
+        Assert.Equal([null, null, null], await EnglishAsync(learner, root));
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync(root)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await TranslateAsync(manager, root, translation)).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> TranslateAsync(HttpClient client, string root, string lyrics) =>
+        client.PutAsJsonAsync(root + "/english-lyrics", new { lyrics });
+
+    private static async Task<IEnumerable<string?>> EnglishAsync(HttpClient client, string root) =>
+        (await client.GetFromJsonAsync<AudioLessonPlayback>(root + "/playback"))!.Lyrics.Select(line => line.English);
+
     internal static async Task<Guid> CreateWordAsync(HttpClient manager, string word, string reading, string meaning)
     {
         using var response = await manager.PostAsJsonAsync("/api/vocabs",
@@ -101,12 +140,13 @@ public sealed class AudioLessonEndpointsTests(AudioLessonWebApplicationFactory f
         return await response.Content.ReadFromJsonAsync<Guid>();
     }
 
-    internal static async Task<HttpResponseMessage> PublishAsync(HttpClient client, string lyrics, Guid[] words)
+    internal static async Task<HttpResponseMessage> PublishAsync(HttpClient client, string lyrics, Guid[] words, string? english = null)
     {
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(" Một buổi sáng "), "title");
         form.Add(new StringContent("4"), "level");
         form.Add(new StringContent(lyrics), "lyrics");
+        if (english is not null) form.Add(new StringContent(english), "englishLyrics");
         foreach (var word in words) form.Add(new StringContent(word.ToString()), "vocabIds");
         form.Add(new ByteArrayContent(WaveFile()), "audio", "sample.wav");
         using var bitmap = new SKBitmap(4, 4);

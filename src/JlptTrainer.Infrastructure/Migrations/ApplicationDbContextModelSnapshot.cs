@@ -39,6 +39,11 @@ namespace JlptTrainer.Infrastructure.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("cover_key");
 
+                    b.Property<string>("EnglishLyrics")
+                        .HasMaxLength(28000)
+                        .HasColumnType("character varying(28000)")
+                        .HasColumnName("english_lyrics");
+
                     b.Property<int>("Level")
                         .HasColumnType("integer")
                         .HasColumnName("level");

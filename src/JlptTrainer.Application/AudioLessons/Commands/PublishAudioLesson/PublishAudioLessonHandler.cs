@@ -16,6 +16,7 @@ public sealed class PublishAudioLessonHandler(
     {
         AudioLessonMedia.RequireConfigured(storage);
         var lines = LrcLyrics.Parse(request.Lyrics);
+        EnglishLyrics.AddTo(lines, request.EnglishLyrics);
         var words = await db.Vocabs.Where(word => request.VocabIds.Contains(word.Id))
             .Select(word => new AudioLessonVocab(word.Id, word.Word, word.Reading, word.Meaning)).ToListAsync(ct);
         if (words.Count != request.VocabIds.Length) throw new ConflictException(PublishAudioLesson.MissingVocabMessage);
@@ -28,6 +29,7 @@ public sealed class PublishAudioLessonHandler(
         var lesson = new AudioLesson
         {
             Id = id, Title = request.Title.Trim(), Level = request.Level, Lyrics = request.Lyrics,
+            EnglishLyrics = EnglishLyrics.Stored(request.EnglishLyrics),
             ObjectKey = $"{prefix}/audio.{audio.Extension}", CoverKey = $"{prefix}/cover.webp",
             CleanupAfter = clock.GetUtcNow().AddHours(1)
         };

@@ -9,7 +9,10 @@ internal static partial class LrcLyrics
 {
     public static IRuleBuilderOptions<T, string> WithLrcTextLimits<T>(this IRuleBuilder<T, string> rule) =>
         rule.NotEmpty().WithMessage("Nhập lời có mốc thời gian.")
-            .MaximumLength(28000).WithMessage("Lời tối đa 28.000 ký tự.");
+            .WithLrcLength()!;
+
+    public static IRuleBuilderOptions<T, string?> WithLrcLength<T>(this IRuleBuilder<T, string?> rule) =>
+        rule.MaximumLength(28000).WithMessage("Lời tối đa 28.000 ký tự.");
 
     [GeneratedRegex(@"\[(?<min>[0-9]{1,3}):(?<sec>[0-5][0-9])(?:[.:](?<part>[0-9]{1,3}))?\]", RegexOptions.CultureInvariant)]
     private static partial Regex Timestamp();

@@ -12,6 +12,7 @@ public sealed class AudioLessonConfiguration : IEntityTypeConfiguration<AudioLes
         builder.Property(lesson => lesson.ObjectKey).HasMaxLength(160);
         builder.Property(lesson => lesson.CoverKey).HasMaxLength(160);
         builder.Property(lesson => lesson.Lyrics).HasMaxLength(28000);
+        builder.Property(lesson => lesson.EnglishLyrics).HasMaxLength(28000);
         builder.HasIndex(lesson => new { lesson.PublishedAt, lesson.Id }).HasFilter("published_at IS NOT NULL");
         builder.HasIndex(lesson => lesson.CleanupAfter).HasFilter("published_at IS NULL");
         builder.HasMany(lesson => lesson.Words).WithOne().HasForeignKey(word => word.AudioLessonId);

@@ -5,7 +5,7 @@ using MediatR;
 
 namespace JlptTrainer.Application.AudioLessons.Commands.PublishAudioLesson;
 
-public sealed record PublishAudioLesson(string Title, JlptLevel Level, string Lyrics, Guid[] VocabIds,
+public sealed record PublishAudioLesson(string Title, JlptLevel Level, string Lyrics, string? EnglishLyrics, Guid[] VocabIds,
     Func<Stream> OpenAudio, long AudioSize, Func<Stream> OpenCover, long CoverSize) : IRequest<Guid>
 {
     public const int MaxAudioBytes = 25 * 1024 * 1024;
@@ -21,6 +21,7 @@ public sealed class PublishAudioLessonValidator : AbstractValidator<PublishAudio
             .MaximumLength(150).WithMessage("Tiêu đề tối đa 150 ký tự.");
         RuleFor(request => request.Level).IsInEnum();
         RuleFor(request => request.Lyrics).WithLrcTextLimits();
+        RuleFor(request => request.EnglishLyrics).WithLrcLength();
         RuleFor(request => request.VocabIds).Must(ids => ids.Length is >= 1 and <= 20 && ids.Distinct().Count() == ids.Length)
             .WithMessage("Chọn từ 1 đến 20 mục từ vựng khác nhau.");
         RuleFor(request => request.AudioSize).InclusiveBetween(1, PublishAudioLesson.MaxAudioBytes)

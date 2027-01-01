@@ -11,6 +11,7 @@ public sealed class AudioLesson : IStoredMediaObject
     public string ObjectKey { get; init; } = "";
     public string CoverKey { get; init; } = "";
     public string Lyrics { get; init; } = "";
+    public string? EnglishLyrics { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
     public DateTimeOffset CleanupAfter { get; set; }
     public List<AudioLessonWord> Words { get; } = [];

@@ -19,7 +19,7 @@ public sealed class GetAudioLessonPlaybackHandler(IApplicationDbContext db, IMed
         var lesson = await db.PublishedAudioLessons().Where(lesson => lesson.Id == request.Id)
             .Select(item => new
             {
-                item.ObjectKey, item.CoverKey, item.Lyrics,
+                item.ObjectKey, item.CoverKey, item.Lyrics, item.EnglishLyrics,
                 Words = item.Words
                     .Select(word => new AudioLessonVocab(word.VocabId, word.Vocab.Word, word.Vocab.Reading, word.Vocab.Meaning))
                     .ToList()
@@ -28,6 +28,7 @@ public sealed class GetAudioLessonPlaybackHandler(IApplicationDbContext db, IMed
         AudioLessonMedia.RequireConfigured(storage);
         var audio = await storage.SignReadAsync(lesson.ObjectKey, expiresAt, ct);
         var cover = await storage.SignReadAsync(lesson.CoverKey, expiresAt, ct);
-        return new AudioLessonPlayback(audio, cover, LyricVocabulary.Resolve(LrcLyrics.Parse(lesson.Lyrics), lesson.Words));
+        var lines = EnglishLyrics.AddTo(LrcLyrics.Parse(lesson.Lyrics), lesson.EnglishLyrics);
+        return new AudioLessonPlayback(audio, cover, LyricVocabulary.Resolve(lines, lesson.Words));
     }
 }

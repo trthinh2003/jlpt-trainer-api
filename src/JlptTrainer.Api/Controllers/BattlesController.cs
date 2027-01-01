@@ -22,7 +22,7 @@ public sealed class BattlesController(ISender sender) : ControllerBase
     public Task<BattleDto> Get(Guid id, CancellationToken ct) => sender.Send(new GetBattle(id), ct);
 
     [HttpGet]
-    public Task<BattleDto[]> History(CancellationToken ct, [FromQuery] int page = 1) =>
+    public Task<BattleSummary[]> History(CancellationToken ct, [FromQuery] int page = 1) =>
         sender.Send(new GetBattles(page), ct);
 
     [HttpPost("{id:guid}/answers")]

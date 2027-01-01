@@ -268,11 +268,6 @@ namespace JlptTrainer.Api.IntegrationTests.ReviewCards
             var wrongCatalog = await AddBatchAsync(_client, CardType.Grammar, id);
             Assert.Equal(new[] { id }, wrongCatalog.MissingIds);
             Assert.Empty((await _client.GetFromJsonAsync<List<DueCardDto>>("/api/reviewcards/due"))!);
-
-            using var legacy = await _client.PostAsJsonAsync("/api/reviewcards/kanji/batch", new { ReferenceIds = new[] { id } });
-            legacy.EnsureSuccessStatusCode();
-            var legacyResult = (await legacy.Content.ReadFromJsonAsync<ReviewCardAddition>())!;
-            Assert.Equal(new[] { id }, legacyResult.AddedIds);
         }
 
         [Theory]

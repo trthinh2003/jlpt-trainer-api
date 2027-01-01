@@ -100,7 +100,6 @@ public sealed class MockTestAttemptEndpointsTests(ClockWebApplicationFactory fac
         factory.Clock.Now = attempt.ExpiresAt;
         Assert.Equal(HttpStatusCode.Gone, (await learner.PostAsJsonAsync(
             $"/api/mocktests/attempts/{attempt.Id}/submit", new { selectedChoices = new int?[4] })).StatusCode);
-        Assert.Equal(HttpStatusCode.Gone, (await learner.PostAsJsonAsync("/api/mocktests/submit", new { })).StatusCode);
         Assert.Null((await learner.GetFromJsonAsync<MockTestAttemptDto>($"/api/mocktests/attempts/{attempt.Id}"))!.ResultId);
         Assert.Equal(HttpStatusCode.BadRequest, (await learner.GetAsync("/api/mocktests/history?pageSize=0")).StatusCode);
 

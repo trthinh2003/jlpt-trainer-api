@@ -106,7 +106,7 @@ public sealed class BattleEndpointsTests(ClockWebApplicationFactory factory) : I
         var path = $"{url}/{battle.Id}";
         var turns = path + "/answers";
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(path)).StatusCode);
-        Assert.Empty((await other.GetFromJsonAsync<BattleDto[]>(url))!);
+        Assert.Empty((await other.GetFromJsonAsync<BattleSummary[]>(url))!);
         for (var i = 1; i <= 8; i++)
         {
             var q = battle.Question!;
@@ -133,7 +133,12 @@ public sealed class BattleEndpointsTests(ClockWebApplicationFactory factory) : I
         var expired = (await late.Content.ReadFromJsonAsync<BattleDto>())!;
         Assert.Equal("timeout", expired.Phase);
         Assert.Empty(expired.Answers);
-        Assert.Equal(4, (await client.GetFromJsonAsync<BattleDto[]>(url))!.Length);
+        using var history = await client.GetAsync(url);
+        Assert.DoesNotContain("answers", await history.Content.ReadAsStringAsync());
+        var rows = (await history.Content.ReadFromJsonAsync<BattleSummary[]>())!;
+        Assert.Equal(new[] { endless.Id, race.Id, timed.Id, battle.Id }.Order(), rows.Select(row => row.Id).Order());
+        Assert.Equal(new[] { "won", "timeout", "playing" },
+            new[] { battle, timed, endless }.Select(shown => rows.Single(row => row.Id == shown.Id).Phase));
         endless = (await client.GetFromJsonAsync<BattleDto>($"{url}/{endless.Id}"))!;
         Assert.Equal(("playing", (int?)null, (int?)null), (endless.Phase, endless.LimitSeconds, endless.RemainingMs));
         Assert.Equal("won", (await client.GetFromJsonAsync<BattleDto>(path))!.Phase);

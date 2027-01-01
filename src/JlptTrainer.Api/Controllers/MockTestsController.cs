@@ -3,7 +3,6 @@ using JlptTrainer.Application.MockTests.Commands.StartMockTestAttempt;
 using JlptTrainer.Application.MockTests.Commands.SubmitMockTestAttempt;
 using JlptTrainer.Application.MockTests.Queries.GetMockTestAttempt;
 using JlptTrainer.Application.MockTests.Queries.GetMockTestHistory;
-using JlptTrainer.Application.MockTests.Queries.GetMockTestQuestions;
 using JlptTrainer.Application.MockTests.Queries.GetMockTestResultPdf;
 using JlptTrainer.Application.MockTests.Queries.GetMockTestReview;
 using MediatR;
@@ -17,17 +16,6 @@ namespace JlptTrainer.Api.Controllers
     [Authorize]
     public class MockTestsController(ISender mediator) : ControllerBase
     {
-        [HttpGet("questions")]
-        public async Task<ActionResult<List<MockTestQuestionDto>>> GetQuestions([FromQuery] GetMockTestQuestionsQuery query, CancellationToken cancellationToken)
-        {
-            var result = await mediator.Send(query, cancellationToken);
-            return Ok(result);
-        }
-
-        [HttpPost("submit")]
-        public IActionResult SubmitLegacy() =>
-            StatusCode(StatusCodes.Status410Gone, new { error = "Hãy tạo phiên làm bài mới trước khi nộp." });
-
         [HttpPost("attempts")]
         public async Task<ActionResult<MockTestAttemptDto>> StartAttempt(
             StartMockTestAttemptCommand command, CancellationToken cancellationToken)

@@ -57,11 +57,6 @@ namespace JlptTrainer.Api.Controllers
             return Ok(await mediator.Send(new AddReviewCardsBatchCommand(request.CardType, request.ReferenceIds), cancellationToken));
         }
 
-        [HttpPost("kanji/batch")]
-        public Task<ActionResult<ReviewCardAddition>> AddKanjiBatch(
-            AddKanjiBatchRequest request, CancellationToken cancellationToken) =>
-            AddBatch(new AddReviewCardsBatchRequest(CardType.Kanji, request.ReferenceIds), cancellationToken);
-
         // gửi kết quả sau khi user lật thẻ và chọn Again/Hard/Good/Easy
         [HttpPost("{id:guid}/review")]
         public async Task<ActionResult<SubmitReviewResult>> SubmitReview(Guid id, [FromBody] SubmitReviewRequest request, CancellationToken cancellationToken = default)
@@ -81,6 +76,5 @@ namespace JlptTrainer.Api.Controllers
     }
 
     public sealed record AddReviewCardsBatchRequest([property: JsonRequired] CardType CardType, Guid[] ReferenceIds);
-    public sealed record AddKanjiBatchRequest(Guid[] ReferenceIds);
     public sealed record SubmitReviewRequest([property: JsonRequired] ReviewGrade Grade, Guid? RequestId = null);
 }

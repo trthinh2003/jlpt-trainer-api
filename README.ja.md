@@ -12,7 +12,7 @@ JLPT N5〜N1 の学習を支援する ASP.NET Core API です。語彙・漢字�
 
 ## Kotoba Battle
 
-API は N5・N4・N3 の語彙を使った対戦を採点します。どちらかが倒れるか、プレイヤーが選んだ制限時間が切れると終了します。下記のスクリプトで `AddBattles` と `AddBattleDueMode` を適用してください。各 API には Bearer トークンが必要です。
+API は N5・N4・N3 の語彙を使った対戦を採点します。どちらかが倒れるか、プレイヤーが選んだ制限時間が切れると終了します。下記のスクリプトで `AddBattles` と `AddBattleDueMode` を適用してください。各 API の利用にはログインが必要です。
 
 - **ひとりで練習** — `POST /api/battles` に `{"level":5,"dueOnly":false,"limitSeconds":null}` を送信します。`limitSeconds` は 30〜600 秒で、`null` なら制限時間なしです。`dueOnly` を true にすると、復習期限を迎えたカードで練習できます。`GET /api/battles` で自分の履歴を取得できます。対戦中の回答は復習日程に影響しません。
 - **友達と対戦** — ルーム操作には `POST /api/duels` を使います。SignalR は `/api/duels/live` でロングポーリングによる更新を配信します。Development ではルームの作成と入室が既定で有効です。他の環境では `Battle__AllowNewDuels=true` で有効にします。ルーム終了後は `answers` に自分の解答だけが入り、復習に使えます。ルームは単一の API プロセスのメモリに保持され、再起動時に消えます。
@@ -42,7 +42,15 @@ $env:Jwt__ExpiryMinutes = '60'
 dotnet run --project src/JlptTrainer.Api --launch-profile https
 ```
 
-Swagger は `https://localhost:7017/swagger` で開けます。ブラウザーが開発用証明書を信頼していない場合は、`dotnet dev-certs https --trust` を実行してください。アカウント登録またはログインで JWT を取得すると、認証が必要な API を利用できます。API の CORS 設定では `http://localhost:4200` を許可しています。Vue の開発サーバーはプロキシ経由で接続します。
+Swagger は `https://localhost:7017/swagger` で開けます。ブラウザーが開発用証明書を信頼していない場合は、`dotnet dev-certs https --trust` を実行してください。Vue の開発サーバーは `/api` を API に転送します。
+
+### セッション
+
+アカウント登録またはログインをすると、セッションが `HttpOnly`・`SameSite=Strict` の Cookie に保存されます。スクリプトからは読み取れず、レスポンス本文にも含まれません。データを変更するリクエストには、ログイン中のアカウントの `userId` を `X-Account-Id` ヘッダーで送る必要があります。ない場合や一致しない場合、API は `401` を返します。Swagger では `POST /api/auth/login` を実行し、返された `userId` を **Authorize** に貼り付けてください。`POST /api/auth/logout` で Cookie を削除します。
+
+画面と API は同じオリジンで公開する必要があり、CORS は無効です。Development 以外では Cookie 名が `__Host-jlpt_session` になり、HTTPS が必要です。`SessionCookie__RequireHttps=false` は、HTTPS のない非公開のテスト環境でだけ使ってください。
+
+ログインしていない人も語彙・漢字・文法の一覧と単語の画像を見られます。上限は IP アドレスごとに 1 分間 120 回です（`RateLimits__GuestCatalogPerMinute`）。それ以外の機能にはアカウントが必要です。
 
 マイグレーションはデータベーススキーマとダッシュボード用の SQL 関数を作成します。教材は API から追加するか、Excel テンプレートを使ってインポートできます。語彙クイズには、選択したレベルに異なる意味が 4 種類以上必要です。
 
@@ -51,6 +59,8 @@ Swagger は `https://localhost:7017/swagger` で開けます。ブラウザー�
 既存環境で学習進捗画面を有効にするには、API を停止し、`./scripts/update-database.ps1` で `AddReviewEvents` を適用してから、新しい API を起動します。各カードの最後の復習日時が履歴に移行され、その後は評価ごとに 1 件記録されます。同じカードと評価を再送する場合は、任意の UUID `requestId` を再利用します。`GET /api/dashboard/heatmap` はベトナム時間（UTC+7）の日付別に、復習回数と 1 問以上回答したゲームの回数を返します。ゲームには 1 人用バトル、友達との対戦、単語の庭、あやかし屋台が含まれます。庭と屋台は Vue が `PUT /api/dashboard/garden-plays/{id}` と `PUT /api/dashboard/stall-plays/{id}` で記録します。1 人用バトル以外の記録には `AddGamePlays` マイグレーションが必要です。`GET /api/dashboard/progress` はログインユーザーの習熟度と、種類・レベル別のクイズ平均点を返します。
 
 `GET /api/path-progress` は、ログインユーザーの各レベルの学習コースの進み具合を、最後に学習したレベルから順に返します。`PUT /api/path-progress/{level}` は 1 つのレベルのレッスンを最大 100 件保存します。N5 から N2 までの各レベルには順に `5`、`4`、`3`、`2` を指定します。Vue で N2 の最初のステージを公開する前に API を更新してください。既存の進捗テーブルの変更は不要です。サーバーはレッスンごとに進んでいる方を残し、完了の印は消しません。そのため、再送しても 2 台の端末から同時に送っても結果は同じです。レッスンの内容は Vue 側にあり、API はレッスン名の形式だけを確認します。テーブルは `AddPathProgress` マイグレーションで追加されます。
+
+`GET /api/talk-results` は、ログインユーザーが終えた会話を `id` と `slips`（言い直した回数）で返します。`PUT /api/talk-results` は最大 100 件の `results` を保存し、会話ごとに最も少ない回数を残します。`PUT /api/dashboard/talk-plays/{id}` は終えた会話を学習日として記録し、同じ `id` は一度だけ数えます。送信が遅れた場合は `?secondsAgo=`（最大 7 日）を付けると、会話を終えた日に記録されます。テーブルは `AddTalkResults` マイグレーションで追加されます。
 
 `LinkQuizQuestionsToVocabulary` の適用後に作成したクイズでは、誤答・未回答の語彙を復習に追加できます。元の語彙を教材から削除しても、履歴には出題された問題が残ります。
 
@@ -114,7 +124,7 @@ API は Gmail の SMTP サーバーにポート 587 の STARTTLS で接続しま
 
 ## 教材の管理
 
-API の起動前に `./scripts/update-database.ps1` を実行し、`AddUserRole` を適用します。既存のアカウントと新規登録アカウントには、既定で学習者の権限が割り当てられます。ログインしたユーザーは教材を閲覧し、自分の復習カードを管理できます。教材管理者は、共有の語彙・漢字・文法の追加、インポート、削除を行えます。復習中の学習者がいる教材を削除すると教材一覧からは外れますが、学習者のカードは残ります。`GET /api/auth/me` は教材管理者には `{ "canManageCatalog": true }`、学習者には `false` を返します。
+API の起動前に `./scripts/update-database.ps1` を実行し、`AddUserRole` を適用します。既存のアカウントと新規登録アカウントには、既定で学習者の権限が割り当てられます。教材は誰でも閲覧でき、ログインしたユーザーは自分の復習カードを管理できます。教材管理者は、共有の語彙・漢字・文法の追加、インポート、削除を行えます。復習中の学習者がいる教材を削除すると教材一覧からは外れますが、学習者のカードは残ります。`GET /api/auth/me` は教材管理者には `{ "canManageCatalog": true }`、学習者には `false` を返します。
 
 `GET /api/vocabs` では、最大100文字の `search` を指定して、表記や読みを部分一致で検索できます。`level`、`pageNumber`、`pageSize` も併用できます。教材管理者は `PUT /api/vocabs/{id}/content` で `meaning`、`exampleSentence`、`exampleSentenceMeaning` を更新できます。例文や訳文を消すには `null` を送ります。更新に成功すると `204` が返り、語彙の ID と既存の復習カードは保持されます。
 
@@ -156,7 +166,7 @@ UPDATE users SET role = 1 WHERE email = lower('manager@example.com');
 
 ## ヘルスチェック
 
-`GET /api/health/live` はプロセスの稼働を確認します。`GET /api/health/ready` は PostgreSQL への接続も確認し、接続できない場合は `503` を返します。どちらもトークンは不要です。
+`GET /api/health/live` はプロセスの稼働を確認します。`GET /api/health/ready` は PostgreSQL への接続も確認し、接続できない場合は `503` を返します。どちらもログインは不要です。
 
 ## テスト
 

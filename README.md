@@ -12,7 +12,7 @@ The learner interface lives in the companion [Vue frontend](https://github.com/t
 
 ## Kotoba Battle
 
-The API scores vocabulary rounds for N5, N4 and N3. A round lasts until one side falls, or until the time limit the player picked. Apply `AddBattles` and `AddBattleDueMode` with the migration script below. All battle endpoints require a bearer token.
+The API scores vocabulary rounds for N5, N4 and N3. A round lasts until one side falls, or until the time limit the player picked. Apply `AddBattles` and `AddBattleDueMode` with the migration script below. All battle endpoints require sign-in.
 
 - **Solo** — `POST /api/battles` with `{"level":5,"dueOnly":false,"limitSeconds":null}` starts a round. `limitSeconds` accepts 30 to 600, and `null` turns the timer off. Set `dueOnly` to true to practice due cards. `GET /api/battles` returns the learner’s history. Answers leave the review schedule intact.
 - **Friends** — `POST /api/duels` handles room actions. SignalR sends updates via Long Polling at `/api/duels/live`. Creating and joining rooms is enabled by default in Development. Set `Battle__AllowNewDuels=true` to enable it in other environments. Once a room ends, `answers` lists the caller's own answers for review. Rooms live in a single API process and expire on restart.
@@ -42,7 +42,15 @@ $env:Jwt__ExpiryMinutes = '60'
 dotnet run --project src/JlptTrainer.Api --launch-profile https
 ```
 
-Open Swagger at `https://localhost:7017/swagger`. If your browser does not trust the development certificate, run `dotnet dev-certs https --trust`. Register or sign in to get a JWT for protected endpoints. The API currently allows `http://localhost:4200` via CORS. The Vue development server uses a proxy.
+Open Swagger at `https://localhost:7017/swagger`. If your browser does not trust the development certificate, run `dotnet dev-certs https --trust`. The Vue development server forwards `/api` to the API.
+
+### Sessions
+
+Registering or signing in sets the session in an `HttpOnly`, `SameSite=Strict` cookie. Scripts cannot read it, and the response body never contains it. Requests that change data must also send `X-Account-Id` with the signed-in account's `userId`, or the API answers `401`. In Swagger, call `POST /api/auth/login`, then paste the returned `userId` under **Authorize**. `POST /api/auth/logout` removes the cookie.
+
+The pages and the API must share one origin, so CORS is off. Outside Development the cookie is named `__Host-jlpt_session` and needs HTTPS. Set `SessionCookie__RequireHttps=false` only for a private test server without HTTPS.
+
+Guests can list vocabulary, kanji and grammar and open word pictures, up to 120 requests a minute for each IP address (`RateLimits__GuestCatalogPerMinute`). Everything else needs an account.
 
 Migrations create the schema and dashboard SQL functions. Add study material through the API or import it from an Excel template. Vocabulary quizzes require at least four distinct meanings at the selected level.
 
@@ -51,6 +59,8 @@ Apply `AddMockTestAttempts` with `./scripts/update-database.ps1` before starting
 To enable the study dashboard on an existing installation, stop the API, run `./scripts/update-database.ps1` to apply `AddReviewEvents`, then restart with the updated API. The migration restores the last recorded review for each existing card. Each new grade creates a history entry. Reuse the optional `requestId` UUID when retrying a review submission with the same card and grade. `DELETE /api/reviewcards/{id}/review/{requestId}` takes back the latest grade of a card and restores its previous schedule. `GET /api/dashboard/heatmap` counts reviews and games with at least one answer by day in Vietnam (UTC+7). Games include solo battles, friend duels, word gardens and yokai night stalls. The Vue app reports the last two through `PUT /api/dashboard/garden-plays/{id}` and `PUT /api/dashboard/stall-plays/{id}`. The `AddGamePlays` migration adds the table for all but solo battles. `GET /api/dashboard/progress` returns card mastery and quiz averages per card type and level for the signed-in user.
 
 `GET /api/path-progress` returns the signed-in user's place in each study path, with the level studied last first. `PUT /api/path-progress/{level}` saves up to 100 lessons of one level. Use `5`, `4`, `3` or `2` for N5 through N2. Deploy the updated API before enabling the first N2 stage in Vue. Existing path tables need no schema change. For each lesson the server keeps the copy that got further and never removes a completed mark, so sending again, or from two devices at once, gives the same result. Lesson content lives in the Vue app. The API only checks the format of lesson names. The `AddPathProgress` migration adds the table.
+
+`GET /api/talk-results` returns the signed-in user's finished conversations as `id` and `slips`. `PUT /api/talk-results` saves up to 100 `results` and keeps the fewest slips for each. `PUT /api/dashboard/talk-plays/{id}` counts a finished conversation as a study day, once per `id`. A result sent late adds `?secondsAgo=`, up to seven days, so the right day counts. The `AddTalkResults` migration adds the table.
 
 The `LinkQuizQuestionsToVocabulary` migration enables adding missed or skipped vocabulary to spaced repetition for newly issued quizzes. Quiz history keeps its original questions even if a vocabulary item is later removed.
 
@@ -114,7 +124,7 @@ The worker skips an invalid address or a rejected mailbox (for example, `550 5.1
 
 ## Catalog management
 
-Run `./scripts/update-database.ps1` to apply `AddUserRole` before starting the API. Existing and newly registered accounts are learners by default. Any signed-in learner can browse the catalog and manage their own review cards. A catalog manager can create, import, and delete shared vocabulary, kanji, and grammar. Deleting an item that learners are reviewing removes it from the catalog but keeps their cards. `GET /api/auth/me` returns `{ "canManageCatalog": true }` for managers and `false` for learners.
+Run `./scripts/update-database.ps1` to apply `AddUserRole` before starting the API. Existing and newly registered accounts are learners by default. Anyone can browse the catalog, and signed-in learners manage their own review cards. A catalog manager can create, import, and delete shared vocabulary, kanji, and grammar. Deleting an item that learners are reviewing removes it from the catalog but keeps their cards. `GET /api/auth/me` returns `{ "canManageCatalog": true }` for managers and `false` for learners.
 
 `GET /api/vocabs` accepts an optional `search` of up to 100 characters to match part of the word or reading. Combine it with `level`, `pageNumber`, and `pageSize`. Catalog managers can update a word's meaning and examples through `PUT /api/vocabs/{id}/content` with `meaning`, `exampleSentence`, and `exampleSentenceMeaning`. Send `null` to clear an example field. Success returns `204`. The word's ID and existing review cards are preserved.
 
@@ -156,7 +166,7 @@ Managers publish a lesson through multipart `POST /api/audio-lessons` with `titl
 
 ## Health checks
 
-`GET /api/health/live` reports whether the process is running. `GET /api/health/ready` also checks PostgreSQL and returns `503` when it is unavailable. Neither requires a token.
+`GET /api/health/live` reports whether the process is running. `GET /api/health/ready` also checks PostgreSQL and returns `503` when it is unavailable. Neither requires sign-in.
 
 ## Tests
 

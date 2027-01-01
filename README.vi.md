@@ -12,7 +12,7 @@ Giao diện học nằm ở repo [Vue frontend](https://github.com/trthinh2003/j
 
 ## Kotoba Battle
 
-API chấm các trận đấu từ vựng ở cấp N5, N4 và N3. Trận kéo dài tới khi một bên ngã, hoặc hết thời gian người chơi tự chọn. Dùng script bên dưới để áp hai migration `AddBattles` và `AddBattleDueMode`. Các API Battle yêu cầu bearer token.
+API chấm các trận đấu từ vựng ở cấp N5, N4 và N3. Trận kéo dài tới khi một bên ngã, hoặc hết thời gian người chơi tự chọn. Dùng script bên dưới để áp hai migration `AddBattles` và `AddBattleDueMode`. Các API Battle cần đăng nhập.
 
 - **Đấu đơn** — Gửi `POST /api/battles` với `{"level":5,"dueOnly":false,"limitSeconds":null}` để bắt đầu. `limitSeconds` nhận từ 30 đến 600, `null` là không giới hạn thời gian. Đặt `dueOnly` thành true để luyện bằng thẻ đến hạn. `GET /api/battles` trả lịch sử cá nhân. Trả lời trong trận giữ nguyên lịch ôn.
 - **Đấu bạn bè** — `POST /api/duels` xử lý thao tác trong phòng. SignalR gửi cập nhật bằng Long Polling tại `/api/duels/live`. Môi trường Development mặc định cho phép tạo và vào phòng. Ở môi trường khác, đặt `Battle__AllowNewDuels=true` để bật. Khi phòng kết thúc, `answers` chứa các câu trả lời của chính người gọi để xem lại. Phòng nằm trong bộ nhớ của một tiến trình API và mất khi khởi động lại.
@@ -42,7 +42,15 @@ $env:Jwt__ExpiryMinutes = '60'
 dotnet run --project src/JlptTrainer.Api --launch-profile https
 ```
 
-Mở Swagger tại `https://localhost:7017/swagger`. Nếu trình duyệt chưa tin chứng chỉ local, chạy `dotnet dev-certs https --trust`. Đăng ký hoặc đăng nhập để lấy JWT dùng cho những API còn lại. CORS hiện cho phép client tại `http://localhost:4200`.
+Mở Swagger tại `https://localhost:7017/swagger`. Nếu trình duyệt chưa tin chứng chỉ local, chạy `dotnet dev-certs https --trust`. Khi phát triển, Vite chuyển `/api` tới API.
+
+### Phiên đăng nhập
+
+Đăng ký hoặc đăng nhập sẽ đặt phiên vào cookie `HttpOnly`, `SameSite=Strict`. JavaScript không đọc được cookie này và phản hồi JSON không chứa token. Request thay đổi dữ liệu phải kèm header `X-Account-Id` là `userId` của tài khoản đang đăng nhập, thiếu hoặc sai thì API trả `401`. Trong Swagger, gọi `POST /api/auth/login` rồi dán `userId` nhận được vào **Authorize**. `POST /api/auth/logout` xóa cookie.
+
+Giao diện và API phải cùng tên miền, nên API không bật CORS. Ngoài Development, cookie tên `__Host-jlpt_session` và chỉ chạy qua HTTPS. Chỉ đặt `SessionCookie__RequireHttps=false` cho máy thử riêng chưa có HTTPS.
+
+Khách xem được danh sách từ vựng, kanji, ngữ pháp và ảnh từ vựng, tối đa 120 lượt mỗi phút cho một IP (`RateLimits__GuestCatalogPerMinute`). Các phần khác cần tài khoản.
 
 Migration tạo schema và các SQL function của dashboard. Kho học liệu có thể được nhập từ template Excel hoặc thêm qua API. Bài luyện từ vựng cần ít nhất bốn nghĩa khác nhau ở cấp đã chọn.
 
@@ -51,6 +59,8 @@ Migration tạo schema và các SQL function của dashboard. Kho học liệu c
 Để mở dashboard trên bản cài đặt hiện có, dừng API, chạy `./scripts/update-database.ps1` để áp dụng `AddReviewEvents`, rồi khởi động bản API mới. Migration khôi phục lần ôn gần nhất còn lưu trên mỗi thẻ. Từ đó mỗi lượt chấm tạo một bản ghi lịch sử. Khi gửi lại cùng thẻ và mức chấm, dùng lại UUID `requestId` tùy chọn. `GET /api/dashboard/heatmap` đếm lượt ôn và lượt chơi có ít nhất một câu trả lời theo ngày giờ Việt Nam (UTC+7). Lượt chơi gồm trận một mình, Đấu bạn bè, Vườn từ vựng và Quán đêm yêu quái. Vue báo hai loại sau cùng qua `PUT /api/dashboard/garden-plays/{id}` và `PUT /api/dashboard/stall-plays/{id}`. Migration `AddGamePlays` thêm bảng cho các loại ngoài trận một mình. `GET /api/dashboard/progress` trả mức độ ghi nhớ và điểm bài luyện trung bình theo loại và cấp độ của người đăng nhập.
 
 `GET /api/path-progress` trả vị trí của người đăng nhập trong từng lộ trình, cấp học gần nhất đứng đầu. `PUT /api/path-progress/{level}` lưu tối đa 100 buổi của một cấp. Dùng `5`, `4`, `3` hoặc `2` tương ứng với N5 đến N2. Triển khai API mới trước khi mở chặng đầu N2 trên Vue. Bảng tiến độ hiện có không cần đổi cấu trúc. Mỗi buổi máy chủ giữ bản đi xa hơn và không gỡ dấu hoàn thành, nên gửi lại hoặc gửi cùng lúc từ hai máy đều ra một kết quả. Nội dung bài nằm ở Vue, API chỉ kiểm tra định dạng tên buổi. Migration `AddPathProgress` thêm bảng này.
+
+`GET /api/talk-results` trả các cuộc hội thoại đã xong của người đăng nhập, gồm `id` và `slips` (số lần thử lại). `PUT /api/talk-results` lưu tối đa 100 `results` và giữ số lần thử lại ít nhất. `PUT /api/dashboard/talk-plays/{id}` tính cuộc hội thoại đã xong là ngày học, mỗi `id` một lần. Gửi muộn thì thêm `?secondsAgo=`, tối đa bảy ngày, để tính đúng ngày đã học. Migration `AddTalkResults` thêm bảng này.
 
 Migration `LinkQuizQuestionsToVocabulary` cho phép thêm từ của câu sai hoặc bỏ trống vào bộ ôn đối với đề được cấp mới. Lịch sử vẫn giữ nguyên câu hỏi nếu từ nguồn bị gỡ khỏi kho.
 
@@ -114,7 +124,7 @@ Hệ thống bỏ qua địa chỉ sai định dạng hoặc hộp thư bị t�
 
 ## Quản lý kho học liệu
 
-Chạy `./scripts/update-database.ps1` để áp `AddUserRole` trước khi khởi động API. Tài khoản có sẵn và tài khoản mới mặc định là người học. Mọi tài khoản đã đăng nhập có thể xem kho và quản lý bộ ôn cá nhân. Quản lý kho được tạo, nhập và xóa từ vựng, kanji và ngữ pháp dùng chung. Khi xóa mục đang có người ôn, mục đó rời khỏi kho nhưng thẻ của họ vẫn giữ nguyên. `GET /api/auth/me` trả `{ "canManageCatalog": true }` cho quản lý kho và `false` cho người học.
+Chạy `./scripts/update-database.ps1` để áp `AddUserRole` trước khi khởi động API. Tài khoản có sẵn và tài khoản mới mặc định là người học. Ai cũng xem được kho, người đã đăng nhập quản lý bộ ôn cá nhân. Quản lý kho được tạo, nhập và xóa từ vựng, kanji và ngữ pháp dùng chung. Khi xóa mục đang có người ôn, mục đó rời khỏi kho nhưng thẻ của họ vẫn giữ nguyên. `GET /api/auth/me` trả `{ "canManageCatalog": true }` cho quản lý kho và `false` cho người học.
 
 `GET /api/vocabs` nhận `search` tối đa 100 ký tự để tìm theo một phần của từ hoặc cách đọc. Có thể kết hợp `level`, `pageNumber` và `pageSize`. Quản lý kho gọi `PUT /api/vocabs/{id}/content` với `meaning`, `exampleSentence` và `exampleSentenceMeaning` để sửa nghĩa và ví dụ. Gửi `null` để xóa nội dung một ô ví dụ. API trả `204` khi lưu thành công và giữ nguyên ID từ cùng các thẻ ôn đã có.
 
@@ -156,7 +166,7 @@ Quản lý dùng `POST /api/audio-lessons` với multipart `title`, `level`, `au
 
 ## Kiểm tra hoạt động
 
-`GET /api/health/live` cho biết tiến trình đang chạy. `GET /api/health/ready` kiểm tra thêm PostgreSQL và trả `503` khi không kết nối được. Cả hai không cần token.
+`GET /api/health/live` cho biết tiến trình đang chạy. `GET /api/health/ready` kiểm tra thêm PostgreSQL và trả `503` khi không kết nối được. Cả hai không cần đăng nhập.
 
 ## Kiểm thử
 

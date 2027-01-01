@@ -57,6 +57,8 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IMediaObjectStorage, S3MediaStorage>();
         services.AddSingleton<IMediaImageNormalizer, WebpImageNormalizer>();
+        services.AddSingleton<MediaCleanupSchedule>();
+        services.AddSingleton<IMediaCleanupSchedule>(provider => provider.GetRequiredService<MediaCleanupSchedule>());
         services.AddHostedService<MediaCleanup>();
         services.AddScoped<IReviewCardStore, ReviewCardStore>();
         services.AddScoped<IPathProgressStore, PathProgressStore>();

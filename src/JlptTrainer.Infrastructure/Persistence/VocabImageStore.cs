@@ -1,16 +1,18 @@
 using JlptTrainer.Application.Common.Exceptions;
+using JlptTrainer.Application.Common.Interfaces;
 using JlptTrainer.Application.Vocabs.Images;
 using JlptTrainer.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace JlptTrainer.Infrastructure.Persistence;
 
-public sealed class VocabImageStore(ApplicationDbContext db, TimeProvider clock) : IVocabImageStore
+public sealed class VocabImageStore(ApplicationDbContext db, IMediaCleanupSchedule cleanup, TimeProvider clock) : IVocabImageStore
 {
     public async Task StageAsync(string key, DateTimeOffset cleanupAfter, CancellationToken ct)
     {
         db.Set<VocabImage>().Add(new VocabImage { ObjectKey = key, CleanupAfter = cleanupAfter });
         await db.SaveChangesAsync(ct);
+        cleanup.Add(cleanupAfter);
     }
 
     public async Task SetCurrentAsync(Guid id, string? key, DateTimeOffset retireAfter, CancellationToken ct)
@@ -21,7 +23,7 @@ public sealed class VocabImageStore(ApplicationDbContext db, TimeProvider clock)
         if (locked.Count == 0) throw new NotFoundException(nameof(Vocab), id);
 
         var images = db.Set<VocabImage>();
-        await images.Where(image => image.VocabId == id)
+        var retired = await images.Where(image => image.VocabId == id)
             .ExecuteUpdateAsync(update => update.SetProperty(image => image.VocabId, (Guid?)null)
                 .SetProperty(image => image.CleanupAfter, retireAfter), ct);
 
@@ -34,5 +36,6 @@ public sealed class VocabImageStore(ApplicationDbContext db, TimeProvider clock)
         }
 
         await transaction.CommitAsync(ct);
+        if (retired > 0) cleanup.Add(retireAfter);
     }
 }

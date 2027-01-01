@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace JlptTrainer.Application.AudioLessons.Commands.PublishAudioLesson;
 
 public sealed class PublishAudioLessonHandler(
-    IApplicationDbContext db, IMediaObjectStorage storage, IMediaImageNormalizer images, TimeProvider clock)
+    IApplicationDbContext db, IMediaObjectStorage storage, IMediaImageNormalizer images,
+    IMediaCleanupSchedule cleanup, TimeProvider clock)
     : IRequestHandler<PublishAudioLesson, Guid>
 {
     public async Task<Guid> Handle(PublishAudioLesson request, CancellationToken ct)
@@ -32,6 +33,7 @@ public sealed class PublishAudioLessonHandler(
         };
         db.AudioLessons.Add(lesson);
         await db.SaveChangesAsync(ct);
+        cleanup.Add(lesson.CleanupAfter);
         await storage.UploadAsync(lesson.ObjectKey, audioStream, audio.ContentType, ct);
         await storage.UploadAsync(lesson.CoverKey, normalizedCover, "image/webp", ct);
 

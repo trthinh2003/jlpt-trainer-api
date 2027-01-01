@@ -8,7 +8,7 @@ namespace JlptTrainer.Application.AudioLessons.Commands.UnpublishAudioLesson;
 
 public sealed record UnpublishAudioLesson(Guid Id) : IRequest;
 
-public sealed class UnpublishAudioLessonHandler(IApplicationDbContext db, TimeProvider clock)
+public sealed class UnpublishAudioLessonHandler(IApplicationDbContext db, IMediaCleanupSchedule cleanup, TimeProvider clock)
     : IRequestHandler<UnpublishAudioLesson>
 {
     public async Task Handle(UnpublishAudioLesson request, CancellationToken ct)
@@ -18,5 +18,6 @@ public sealed class UnpublishAudioLessonHandler(IApplicationDbContext db, TimePr
             .ExecuteUpdateAsync(update => update.SetProperty(lesson => lesson.PublishedAt, (DateTimeOffset?)null)
                 .SetProperty(lesson => lesson.CleanupAfter, retireAfter), ct);
         if (changed == 0) throw new NotFoundException(nameof(AudioLesson), request.Id);
+        cleanup.Add(retireAfter);
     }
 }

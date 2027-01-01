@@ -43,7 +43,8 @@ public sealed record VideoLessonPlayback(string Url, DateTimeOffset ExpiresAt);
 public sealed record VideoLessonItem(Guid Id, string Title, string? Description, JlptLevel Level);
 public sealed record VideoLessonPage(IReadOnlyList<VideoLessonItem> Items, int TotalCount, int PageNumber, int PageSize);
 
-public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectStorage storage, TimeProvider clock)
+public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectStorage storage,
+    IMediaCleanupSchedule cleanup, TimeProvider clock)
     : IRequestHandler<PublishVideoLesson, Guid>, IRequestHandler<ListVideoLessons, VideoLessonPage>,
       IRequestHandler<GetVideoLessonPlayback, VideoLessonPlayback>, IRequestHandler<UnpublishVideoLesson>
 {
@@ -65,6 +66,7 @@ public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectSt
         };
         db.VideoLessons.Add(lesson);
         await db.SaveChangesAsync(ct);
+        cleanup.Add(lesson.CleanupAfter);
         await storage.UploadAsync(lesson.ObjectKey, request.File, "video/mp4", ct);
 
         var now = clock.GetUtcNow();
@@ -105,6 +107,7 @@ public sealed class VideoLessonHandlers(IApplicationDbContext db, IMediaObjectSt
             .ExecuteUpdateAsync(update => update.SetProperty(lesson => lesson.PublishedAt, (DateTimeOffset?)null)
                 .SetProperty(lesson => lesson.CleanupAfter, retireAfter), ct);
         if (unpublished == 0) throw new NotFoundException(nameof(VideoLesson), request.Id);
+        cleanup.Add(retireAfter);
     }
 
     private void EnsureStorage()

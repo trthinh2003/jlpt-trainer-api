@@ -23,6 +23,7 @@ public sealed class AudioLessonEndpointsTests(AudioLessonWebApplicationFactory f
     [Fact]
     public async Task ManagerPublishesTimedLyricsAndWordsRemainLinkedToTheCatalog()
     {
+        factory.Storage.Uploads.Clear();
         using var manager = factory.CreateClient();
         using var learner = factory.CreateClient();
         using var guest = factory.CreateClient();
